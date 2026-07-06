@@ -17,12 +17,12 @@ function Header() {
 
   return (
     <header className="sticky top-0 z-50 border-b border-white/50 bg-white/70 backdrop-blur-xl">
-      <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-3">
-        <Link href="/dashboard">
+      <div className="mx-auto grid max-w-7xl grid-cols-2 items-center px-6 py-3 md:grid-cols-3">
+        <Link href="/dashboard" className="justify-self-start">
           <Image src={'/logo.svg'} width={170} height={40} alt="MockTech logo" priority />
         </Link>
 
-        <ul className="hidden items-center gap-1 md:flex">
+        <ul className="hidden items-center gap-1 justify-self-center md:flex">
           {navItems.map((item) => {
             const active = path === item.href
             return (
@@ -47,7 +47,7 @@ function Header() {
           })}
         </ul>
 
-        <div className="rounded-full ring-2 ring-brand-100 transition-transform hover:scale-105">
+        <div className="justify-self-end rounded-full ring-2 ring-brand-100 transition-transform hover:scale-105">
           <UserButton afterSignOutUrl="/" />
         </div>
       </div>

@@ -125,10 +125,7 @@ export default function Home() {
           {/* Stats */}
           <div className="animate-fade-up delay-500 mx-auto mt-16 grid max-w-3xl grid-cols-2 gap-4 sm:grid-cols-4">
             {stats.map((s) => (
-              <div
-                key={s.label}
-                className="glass-card rounded-2xl px-4 py-5"
-              >
+              <div key={s.label} className="glass-card rounded-2xl px-4 py-5">
                 <div className="gradient-text text-3xl font-extrabold">
                   {s.value}
                 </div>

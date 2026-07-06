@@ -16,8 +16,9 @@ export default function RootLayout({ children }) {
     <ClerkProvider>
     <html lang="en" className="scroll-smooth">
       <body className={outfit.className}>
-      <Toaster richColors position="top-center" />
-      {children}</body>
+        <Toaster richColors position="top-center" />
+        {children}
+      </body>
     </html>
     </ClerkProvider>
   );
