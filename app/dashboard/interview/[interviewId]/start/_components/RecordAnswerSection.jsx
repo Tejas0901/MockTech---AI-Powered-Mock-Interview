@@ -89,32 +89,43 @@ function RecordAnswerSection({ mockInterviewQuestion = {}, activeQuestionIndex, 
     }
 
     return (
-        <div className='flex items-center justify-center flex-col'>
-            <div className='flex flex-col mt-20 justify-center items-center bg-black rounded-lg p-5'>
-                <Image src={'/webcam.png'} width={200} height={200} className='absolute' />
+        <div className='animate-fade-up delay-200 flex flex-col items-center gap-5'>
+            {/* Webcam frame */}
+            <div className='relative flex aspect-video w-full items-center justify-center overflow-hidden rounded-2xl border border-gray-800 bg-gray-900 shadow-lg'>
+                <Image src={'/webcam.png'} width={160} height={160} className='absolute opacity-30' alt='' />
                 <Webcam
                     mirrored={true}
-                    style={{
-                        height: 500,
-                        width: 500,
-                        zIndex: 10,
-                    }}
+                    className='relative z-10 h-full w-full object-cover'
                 />
+                {isRecording && (
+                    <div className='absolute left-3 top-3 z-20 flex items-center gap-2 rounded-full bg-red-600/90 px-3 py-1 text-xs font-semibold text-white'>
+                        <span className='h-2 w-2 animate-pulse rounded-full bg-white' /> REC
+                    </div>
+                )}
             </div>
 
-            <p>{userAnswer}</p>
+            {/* Live transcript */}
+            {userAnswer && (
+                <div className='w-full rounded-xl border border-gray-100 bg-white p-4 text-sm text-gray-600 shadow-sm'>
+                    {userAnswer}
+                </div>
+            )}
+
             <Button
                 disabled={loading}
-                variant="outline" className="my-10"
+                variant="outline"
+                size='lg'
                 onClick={StartStopRecording}
+                className={isRecording ? 'border-red-300 text-red-600' : ''}
             >
                 {isRecording ?
-                    <h2 className='text-red-600 animate-pulse flex gap-2 items-center'>
-                        <StopCircle />Stop Recording
-                    </h2>
+                    <span className='flex animate-pulse items-center gap-2 text-red-600'>
+                        <StopCircle className='h-5 w-5' /> Stop Recording
+                    </span>
                     :
-                    <h2 className='text-primary flex gap-2 items-center'>
-                        <Mic />  Record Answer</h2>}
+                    <span className='flex items-center gap-2 text-brand-600'>
+                        <Mic className='h-5 w-5' /> Record Answer
+                    </span>}
             </Button>
         </div>
     )

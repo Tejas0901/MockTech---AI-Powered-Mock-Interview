@@ -12,7 +12,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { chatSession } from '@/utils/GeminiAIModal'
-import { LoaderCircle } from 'lucide-react'
+import { LoaderCircle, Plus } from 'lucide-react'
 import { db } from '@/utils/db'
 import { MockInterview } from '@/utils/schema'
 import { v4 as uuidv4 } from 'uuid';
@@ -67,57 +67,60 @@ function AddNewInterview() {
     }
   return (
     <div>
-        <div className='p-10 border rounded-lg bg-secondary
-        hover:scale-105 hover:shadow-md cursor-pointer
-         transition-all border-dashed'
-         onClick={()=>setOpenDailog(true)}
-         >
-            <h2 className='text-lg text-center'>+ Add New</h2>
+        <div
+          className='card-hover glow-ring group flex min-h-[150px] cursor-pointer flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-brand-200 bg-white/70 p-10 backdrop-blur transition-all hover:border-brand-400 hover:bg-brand-50/50'
+          onClick={()=>setOpenDailog(true)}
+        >
+            <div className='gradient-brand flex h-12 w-12 items-center justify-center rounded-xl text-white shadow-brand transition-transform duration-300 group-hover:scale-110 group-hover:rotate-90'>
+              <Plus className='h-6 w-6' />
+            </div>
+            <h2 className='text-base font-semibold text-gray-700 group-hover:text-brand-600'>Add New Interview</h2>
         </div>
-        <Dialog open={openDailog}>
-       
+        <Dialog open={openDailog} onOpenChange={setOpenDailog}>
+
         <DialogContent className="max-w-2xl">
             <DialogHeader >
-            <DialogTitle className="text-2xl" >Tell us more about your job interviwing</DialogTitle>
-            <DialogDescription>
-                <form onSubmit={onSubmit}>
-                <div>
-                   
-                    <h2>Add Details about yout job position/role, Job description and years of experience</h2>
+            <DialogTitle className="text-2xl font-bold" >
+              Tell us about your <span className="gradient-text">interview</span>
+            </DialogTitle>
+            <DialogDescription className="text-gray-500">
+              Add details about your job position, description and years of experience.
+            </DialogDescription>
+            </DialogHeader>
 
-                    <div className='mt-7 my-3'>
-                        <label>Job Role/Job Position</label>
+            <form onSubmit={onSubmit}>
+                <div className='space-y-4'>
+                    <div>
+                        <label className='mb-1.5 block text-sm font-medium text-gray-700'>Job Role / Job Position</label>
                         <Input placeholder="Ex. Full Stack Developer" required
                         onChange={(event)=>setJobPosition(event.target.value)}
                         />
                     </div>
-                    <div className=' my-3'>
-                        <label>Job Description/ Tech Stack (In Short)</label>
-                        <Textarea placeholder="Ex. React, Angular, NodeJs, MySql etc" 
+                    <div>
+                        <label className='mb-1.5 block text-sm font-medium text-gray-700'>Job Description / Tech Stack (In Short)</label>
+                        <Textarea placeholder="Ex. React, Angular, NodeJs, MySql etc"
                         required
                         onChange={(event)=>setJobDesc(event.target.value)} />
                     </div>
-                    <div className=' my-3'>
-                        <label>Years of experience</label>
-                        <Input placeholder="Ex.5"  type="number"  max="100" 
+                    <div>
+                        <label className='mb-1.5 block text-sm font-medium text-gray-700'>Years of Experience</label>
+                        <Input placeholder="Ex. 5"  type="number"  max="100"
                         required
                         onChange={(event)=>setJobExperience(event.target.value)}
                         />
                     </div>
                 </div>
-                <div className='flex gap-5 justify-end'>
+                <div className='mt-7 flex justify-end gap-4'>
                     <Button type="button" variant="ghost" onClick={()=>setOpenDailog(false)}>Cancel</Button>
                     <Button type="submit" disabled={loading} >
-                        {loading? 
+                        {loading?
                         <>
                         <LoaderCircle className='animate-spin' /> Generating from AI
-                        </>:'Start Interview'    
+                        </>:'Start Interview'
                     }
                         </Button>
                 </div>
-                </form>
-            </DialogDescription>
-            </DialogHeader>
+            </form>
         </DialogContent>
         </Dialog>
 

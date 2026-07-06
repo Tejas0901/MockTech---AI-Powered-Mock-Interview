@@ -26,18 +26,29 @@ function InterviewList() {
     }
 
   return (
-    <div>
-        <h2 className='font-medium text-xl'>Previous Mock Interview</h2>
+    <div className='mt-4'>
+        <div className='mb-4 flex items-center gap-3'>
+          <h2 className='text-2xl font-bold tracking-tight text-gray-900'>Previous Mock Interviews</h2>
+          {interviewList?.length > 0 && (
+            <span className='rounded-full bg-brand-100 px-2.5 py-0.5 text-xs font-semibold text-brand-700'>
+              {interviewList.length}
+            </span>
+          )}
+        </div>
 
-        <div className='grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 my-3'>
+        <div className='grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3'>
             {interviewList?.length>0?interviewList.map((interview,index)=>(
-                <InterviewItemCard 
-                interview={interview}
-                key={index} />
+                <div
+                  key={index}
+                  className='animate-fade-up'
+                  style={{ animationDelay: `${Math.min(index, 8) * 70}ms` }}
+                >
+                  <InterviewItemCard interview={interview} />
+                </div>
             ))
             :
             [1,2,3,4].map((item,index)=>(
-                <div className='h-[100px] w-full bg-gray-200 animate-pulse rounded-lg '>
+                <div key={index} className='h-[120px] w-full animate-shimmer rounded-2xl'>
                 </div>
             ))
         }

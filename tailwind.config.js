@@ -24,8 +24,20 @@ module.exports = {
         background: "hsl(var(--background))",
         foreground: "hsl(var(--foreground))",
         primary: {
-          DEFAULT: "#4845D2",
+          DEFAULT: "hsl(var(--primary))",
           foreground: "hsl(var(--primary-foreground))",
+        },
+        brand: {
+          50: "#eef0ff",
+          100: "#e0e2ff",
+          200: "#c7c9fe",
+          300: "#a5a5fc",
+          400: "#8582f8",
+          500: "#6b63f1",
+          600: "#4845d2",
+          700: "#403bb8",
+          800: "#353195",
+          900: "#302e76",
         },
         secondary: {
           DEFAULT: "hsl(var(--secondary))",
@@ -70,6 +82,14 @@ module.exports = {
       animation: {
         "accordion-down": "accordion-down 0.2s ease-out",
         "accordion-up": "accordion-up 0.2s ease-out",
+      },
+      backgroundImage: {
+        "brand-gradient":
+          "linear-gradient(110deg, #4845d2 0%, #7c3aed 50%, #a855f7 100%)",
+      },
+      boxShadow: {
+        brand: "0 18px 40px -14px rgba(72, 69, 210, 0.45)",
+        "brand-lg": "0 30px 60px -18px rgba(72, 69, 210, 0.5)",
       },
     },
   },
