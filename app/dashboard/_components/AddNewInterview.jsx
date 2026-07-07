@@ -66,9 +66,9 @@ function AddNewInterview() {
         setLoading(false);
     }
   return (
-    <div>
+    <div className='h-full'>
         <div
-          className='card-hover glow-ring group flex min-h-[150px] cursor-pointer flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-brand-200 bg-white/70 p-10 backdrop-blur transition-all hover:border-brand-400 hover:bg-brand-50/50'
+          className='card-hover glow-ring group flex h-full min-h-[150px] cursor-pointer flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-brand-200 bg-white/70 p-10 backdrop-blur transition-all hover:border-brand-400 hover:bg-brand-50/50'
           onClick={()=>setOpenDailog(true)}
         >
             <div className='gradient-brand flex h-12 w-12 items-center justify-center rounded-xl text-white shadow-brand transition-transform duration-300 group-hover:scale-110 group-hover:rotate-90'>

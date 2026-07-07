@@ -1,6 +1,7 @@
 import React from 'react'
 import AddNewInterview from './_components/AddNewInterview'
 import InterviewList from './_components/InterviewList'
+import WelcomePanel from './_components/WelcomePanel'
 import { Sparkles } from 'lucide-react'
 
 function Dashboard() {
@@ -19,8 +20,11 @@ function Dashboard() {
         </p>
       </div>
 
-      <div className="animate-fade-up delay-100 my-8 grid grid-cols-1 gap-5 md:grid-cols-3">
+      <div className="animate-fade-up delay-100 my-8 grid grid-cols-1 items-stretch gap-8 md:grid-cols-3">
         <AddNewInterview />
+        <div className="md:col-span-2">
+          <WelcomePanel />
+        </div>
       </div>
 
       {/* Previous Interview List */}
