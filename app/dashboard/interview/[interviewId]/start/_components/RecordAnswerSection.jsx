@@ -6,7 +6,7 @@ import Webcam from 'react-webcam'
 import useSpeechToText from 'react-hook-speech-to-text';
 import { Mic, StopCircle } from 'lucide-react'
 import { toast } from 'sonner'
-import { chatSession } from '@/utils/GeminiAIModal'
+import { sendJsonMessage } from '@/utils/GeminiAIModal'
 import { db } from '@/utils/db'
 import { UserAnswer } from '@/utils/schema'
 import { useUser } from '@clerk/nextjs'
@@ -58,11 +58,12 @@ function RecordAnswerSection({ mockInterviewQuestion = {}, activeQuestionIndex, 
             setLoading(true);
             const feedbackPrompt = `Question: ${interviewQuestions[activeQuestionIndex]?.question}, User Answer: ${userAnswer}, Depends on question and user answer for give interview question please give us rating for answer and feedback as area of improvement if any in just 3 to 5 lines to improve it in JSON format with rating field and feedback field`;
 
-            console.log({ feedbackPrompt });
-
-            const result = await chatSession.sendMessage(feedbackPrompt);
-            const mockJsonResp = (await result.response.text()).replace('```json', '').replace('```', '');
-            const JsonFeedbackResp = JSON.parse(mockJsonResp);
+            // sendJsonMessage strips fences, parses, validates and retries once,
+            // so a malformed feedback response can't throw or write empty data.
+            const JsonFeedbackResp = await sendJsonMessage(
+                feedbackPrompt,
+                (data) => data?.feedback != null && data?.rating != null
+            );
             const resp = await db.insert(UserAnswer)
                 .values({
                     mockIdRef: interviewData?.mockId,

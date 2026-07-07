@@ -11,8 +11,9 @@ import {
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
-import { chatSession } from '@/utils/GeminiAIModal'
+import { sendJsonMessage } from '@/utils/GeminiAIModal'
 import { LoaderCircle, Plus } from 'lucide-react'
+import { toast } from 'sonner'
 import { db } from '@/utils/db'
 import { MockInterview } from '@/utils/schema'
 import { v4 as uuidv4 } from 'uuid';
@@ -26,44 +27,55 @@ function AddNewInterview() {
     const [jobDesc,setJobDesc]=useState();
     const [jobExperience,setJobExperience]=useState();
     const [loading,setLoading]=useState(false);
-    const [jsonResponse,setJsonResponse]=useState([]);
     const router=useRouter();
     const {user}=useUser();
+    // Normalize whatever shape Gemini returns into a flat array of
+    // { question, answer } objects the interview UI can consume.
+    const extractQuestions=(data)=>{
+        const arr=Array.isArray(data)
+            ? data
+            : (data?.interviewQuestions || data?.questions || []);
+        return arr.filter(q=>q?.question && q?.answer);
+    }
+
     const onSubmit=async(e)=>{
-        setLoading(true)
         e.preventDefault()
-        console.log(jobPosition,jobDesc,jobExperience);
+        setLoading(true)
 
         const InputPrompt="Job position: "+jobPosition+", Job Description: "+jobDesc+", Years of Experience : "+jobExperience+" , Depends on Job Position, Job Description & Years of Experience give us "+process.env.NEXT_PUBLIC_INTERVIEW_QUESTION_COUNT+" Interview question along with Answer in JSON format, Give us question and answer field on JSON"
 
-        const result=await chatSession.sendMessage(InputPrompt);
-        const MockJsonResp=(await result.response.text()).replace('```json','').replace('```','')
-        setJsonResponse(MockJsonResp);
+        try {
+            // sendJsonMessage handles fence-stripping, parsing, validation and
+            // one corrective retry, so a malformed AI response can never reach
+            // the DB insert below.
+            const parsed=await sendJsonMessage(
+                InputPrompt,
+                (data)=>extractQuestions(data).length>0
+            );
+            const questions=extractQuestions(parsed);
 
-        if(MockJsonResp)
-        {
-        const resp=await db.insert(MockInterview)
-        .values({
-            mockId:uuidv4(),
-            jsonMockResp:MockJsonResp,
-            jobPosition:jobPosition,
-            jobDesc:jobDesc,
-            jobExperience:jobExperience,
-            createdBy:user?.primaryEmailAddress?.emailAddress,
-            createdAt:moment().format('DD-MM-yyyy')
-        }).returning({mockId:MockInterview.mockId});
+            const resp=await db.insert(MockInterview)
+            .values({
+                mockId:uuidv4(),
+                jsonMockResp:JSON.stringify(questions),
+                jobPosition:jobPosition,
+                jobDesc:jobDesc,
+                jobExperience:jobExperience,
+                createdBy:user?.primaryEmailAddress?.emailAddress,
+                createdAt:moment().format('DD-MM-yyyy')
+            }).returning({mockId:MockInterview.mockId});
 
-        console.log("Inserted ID:",resp)
-        if(resp)
-        {
-            setOpenDailog(false);
-            router.push('/dashboard/interview/'+resp[0]?.mockId)
+            if(resp?.[0]?.mockId)
+            {
+                setOpenDailog(false);
+                router.push('/dashboard/interview/'+resp[0].mockId)
+            }
+        } catch (error) {
+            console.error("Failed to generate interview:", error);
+            toast("Couldn't generate the interview. Please try again.");
+        } finally {
+            setLoading(false);
         }
-    }
-    else{
-        console.log("ERROR");
-    }
-        setLoading(false);
     }
   return (
     <div className='h-full'>
