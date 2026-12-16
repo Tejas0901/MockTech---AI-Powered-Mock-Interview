@@ -5,6 +5,8 @@ import { getAuthorizedInterview } from "@/lib/auth/interview-access";
 import { getDb } from "@/lib/db";
 import { UserAnswer } from "@/lib/db/schema";
 import { evaluateAndSaveAnswer } from "@/lib/rag/evaluate-and-save";
+import { enforceUserRateLimit } from "@/lib/security/http-rate-limit";
+import { RATE_LIMITS } from "@/lib/security/rate-limit";
 import { submitAnswerInputSchema } from "@/lib/validations/interview";
 
 export async function GET(
@@ -61,6 +63,12 @@ export async function POST(
         { status: access.status }
       );
     }
+
+    const limited = enforceUserRateLimit(
+      access.userId,
+      RATE_LIMITS.evaluateAnswer
+    );
+    if (limited) return limited;
 
     let body: unknown;
     try {

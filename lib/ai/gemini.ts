@@ -14,6 +14,7 @@ import {
 import { z } from "zod";
 import { getServerEnv } from "@/lib/env";
 import type { KnowledgeDocType } from "@/lib/db/schema";
+import { sanitizeXmlDelimiters } from "@/lib/security/guardrails";
 import {
   answerEvaluationSchema,
   computeWeightedRubricScore,
@@ -433,10 +434,12 @@ export async function generateInterviewQuestions(input: {
 
   const userPrompt = [
     `Generate exactly ${input.questionCount} distinct interview questions with strong reference answers for the role below.`,
-    `<job_position>${input.jobPosition}</job_position>`,
-    `<job_description>${input.jobDesc}</job_description>`,
+    `<job_position>${sanitizeXmlDelimiters(input.jobPosition)}</job_position>`,
+    `<job_description>${sanitizeXmlDelimiters(input.jobDesc)}</job_description>`,
     `<years_of_experience>${input.jobExperience}</years_of_experience>`,
-    formattedContext ? `<reference_context>\n${formattedContext}\n</reference_context>` : "",
+    formattedContext
+      ? `<reference_context>\n${sanitizeXmlDelimiters(formattedContext)}\n</reference_context>`
+      : "",
   ]
     .filter(Boolean)
     .join("\n");
@@ -474,11 +477,13 @@ export async function evaluateInterviewAnswer(input: {
     .join(" ");
 
   const userPrompt = [
-    `Role: ${input.jobPosition} (${input.jobExperience} years experience)`,
-    `<question>${input.question}</question>`,
-    `<reference_answer>${input.referenceAnswer}</reference_answer>`,
-    formattedContext ? `<reference_context>\n${formattedContext}\n</reference_context>` : "",
-    `<candidate_answer>${input.userAnswer}</candidate_answer>`,
+    `Role: ${sanitizeXmlDelimiters(input.jobPosition)} (${input.jobExperience} years experience)`,
+    `<question>${sanitizeXmlDelimiters(input.question)}</question>`,
+    `<reference_answer>${sanitizeXmlDelimiters(input.referenceAnswer)}</reference_answer>`,
+    formattedContext
+      ? `<reference_context>\n${sanitizeXmlDelimiters(formattedContext)}\n</reference_context>`
+      : "",
+    `<candidate_answer>${sanitizeXmlDelimiters(input.userAnswer)}</candidate_answer>`,
   ]
     .filter(Boolean)
     .join("\n");
@@ -519,12 +524,14 @@ export async function evaluateFollowUpAnswer(input: {
   ].join(" ");
 
   const userPrompt = [
-    `Role: ${input.jobPosition} (${input.jobExperience} years experience)`,
-    `<original_question>${input.originalQuestion}</original_question>`,
-    `<initial_answer>${input.initialAnswer}</initial_answer>`,
-    `<follow_up_question>${input.followUpQuestion}</follow_up_question>`,
-    formattedContext ? `<reference_context>\n${formattedContext}\n</reference_context>` : "",
-    `<follow_up_answer>${input.followUpAnswer}</follow_up_answer>`,
+    `Role: ${sanitizeXmlDelimiters(input.jobPosition)} (${input.jobExperience} years experience)`,
+    `<original_question>${sanitizeXmlDelimiters(input.originalQuestion)}</original_question>`,
+    `<initial_answer>${sanitizeXmlDelimiters(input.initialAnswer)}</initial_answer>`,
+    `<follow_up_question>${sanitizeXmlDelimiters(input.followUpQuestion)}</follow_up_question>`,
+    formattedContext
+      ? `<reference_context>\n${sanitizeXmlDelimiters(formattedContext)}\n</reference_context>`
+      : "",
+    `<follow_up_answer>${sanitizeXmlDelimiters(input.followUpAnswer)}</follow_up_answer>`,
   ]
     .filter(Boolean)
     .join("\n");

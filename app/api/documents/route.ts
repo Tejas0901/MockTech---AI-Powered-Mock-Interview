@@ -1,13 +1,18 @@
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
+
+export const dynamic = "force-dynamic";
 import { desc, eq, or } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { KnowledgeDocument, type KnowledgeDocType } from "@/lib/db/schema";
+import { recordAiTelemetry } from "@/lib/observability/telemetry";
 import {
   ensureGlobalPrepKnowledgeSeeded,
   ingestKnowledgeDocument,
 } from "@/lib/rag/ingest";
 import { extractTextFromUploadedFile } from "@/lib/rag/pdf";
+import { enforceUserRateLimit } from "@/lib/security/http-rate-limit";
+import { RATE_LIMITS } from "@/lib/security/rate-limit";
 import {
   createDocumentInputSchema,
   knowledgeDocTypeSchema,
@@ -65,6 +70,9 @@ export async function POST(request: Request) {
     if (!userId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+
+    const limited = enforceUserRateLimit(userId, RATE_LIMITS.ingestDocument);
+    if (limited) return limited;
 
     const contentType = request.headers.get("content-type") || "";
     let docType: KnowledgeDocType;
@@ -142,6 +150,7 @@ export async function POST(request: Request) {
       content = parsed.data.content;
     }
 
+    const startedAt = Date.now();
     const result = await ingestKnowledgeDocument({
       userId,
       isGlobal: false,
@@ -150,6 +159,16 @@ export async function POST(request: Request) {
       content,
       sourceFilename,
       metadata: pageCount ? { pageCount } : null,
+    });
+
+    await recordAiTelemetry({
+      userId,
+      operation: "ingest_document",
+      model: result.embeddingModel ?? "gemini-embedding-2",
+      status: "success",
+      latencyMs: Date.now() - startedAt,
+      ragChunksUsed: result.document.chunkCount,
+      metadata: { deduplicated: result.deduplicated, docType },
     });
 
     return NextResponse.json(

@@ -8,10 +8,12 @@ import {
   type AdaptiveFollowUp,
   type RubricBreakdown,
 } from "@/lib/db/schema";
+import { recordAiTelemetry } from "@/lib/observability/telemetry";
 import {
   getAttachedInterviewDocIds,
   retrieveMultiSourceInterviewContext,
 } from "@/lib/rag/interview-rag";
+import { inspectPromptSafety } from "@/lib/security/guardrails";
 import {
   formatLegacyDate,
   parseStoredQuestions,
@@ -49,13 +51,47 @@ export async function evaluateAndSaveAnswer(params: {
   });
 
   onStage?.("evaluating_rubric");
-  const aiResult = await evaluateInterviewAnswer({
-    jobPosition: access.interview.jobPosition,
-    jobExperience: access.interview.jobExperience,
-    question: targetQuestion.question,
-    referenceAnswer: targetQuestion.answer,
-    userAnswer: userAns,
-    retrievedContexts: ragContext.promptContexts,
+  const safetyReport = inspectPromptSafety(userAns);
+  const evalStartedAt = Date.now();
+  let aiResult;
+  try {
+    aiResult = await evaluateInterviewAnswer({
+      jobPosition: access.interview.jobPosition,
+      jobExperience: access.interview.jobExperience,
+      question: targetQuestion.question,
+      referenceAnswer: targetQuestion.answer,
+      userAnswer: userAns,
+      retrievedContexts: ragContext.promptContexts,
+    });
+  } catch (err) {
+    await recordAiTelemetry({
+      userId: access.userId,
+      operation: "evaluate_answer",
+      model: "gemini-3.8-flash",
+      status: "error",
+      latencyMs: Date.now() - evalStartedAt,
+      ragChunksUsed: ragContext.citations.length,
+      mockIdRef: access.interview.mockId,
+      metadata: safetyReport.flagged
+        ? { injectionSignals: safetyReport.signals }
+        : null,
+      errorMessage: err instanceof Error ? err.message : String(err),
+    });
+    throw err;
+  }
+
+  await recordAiTelemetry({
+    userId: access.userId,
+    operation: "evaluate_answer",
+    model: aiResult.model,
+    status: "success",
+    latencyMs: aiResult.latencyMs,
+    usage: aiResult.usage,
+    ragChunksUsed: ragContext.citations.length,
+    mockIdRef: access.interview.mockId,
+    metadata: safetyReport.flagged
+      ? { injectionSignals: safetyReport.signals }
+      : null,
   });
 
   onStage?.("saving_result");

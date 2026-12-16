@@ -7,10 +7,14 @@ import {
 import { getAuthorizedInterview } from "@/lib/auth/interview-access";
 import { getDb } from "@/lib/db";
 import { UserAnswer, type AdaptiveFollowUp } from "@/lib/db/schema";
+import { recordAiTelemetry } from "@/lib/observability/telemetry";
 import {
   getAttachedInterviewDocIds,
   retrieveMultiSourceInterviewContext,
 } from "@/lib/rag/interview-rag";
+import { inspectPromptSafety } from "@/lib/security/guardrails";
+import { enforceUserRateLimit } from "@/lib/security/http-rate-limit";
+import { RATE_LIMITS } from "@/lib/security/rate-limit";
 import { submitFollowUpInputSchema } from "@/lib/validations/interview";
 
 export async function POST(
@@ -25,6 +29,12 @@ export async function POST(
         { status: access.status }
       );
     }
+
+    const limited = enforceUserRateLimit(
+      access.userId,
+      RATE_LIMITS.evaluateAnswer
+    );
+    if (limited) return limited;
 
     let body: unknown;
     try {
@@ -79,6 +89,7 @@ export async function POST(
       topKGlobal: 2,
     });
 
+    const safetyReport = inspectPromptSafety(parsed.data.userAns);
     const evalResult = await evaluateFollowUpAnswer({
       jobPosition: access.interview.jobPosition,
       jobExperience: access.interview.jobExperience,
@@ -87,6 +98,20 @@ export async function POST(
       followUpQuestion: answerRow.followUp.question,
       followUpAnswer: parsed.data.userAns,
       retrievedContexts: ragContext.promptContexts,
+    });
+
+    await recordAiTelemetry({
+      userId: access.userId,
+      operation: "evaluate_followup",
+      model: evalResult.model,
+      status: "success",
+      latencyMs: evalResult.latencyMs,
+      usage: evalResult.usage,
+      ragChunksUsed: ragContext.citations.length,
+      mockIdRef: access.interview.mockId,
+      metadata: safetyReport.flagged
+        ? { injectionSignals: safetyReport.signals }
+        : null,
     });
 
     const initialScore =

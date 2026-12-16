@@ -1,6 +1,8 @@
 import { randomUUID } from "crypto";
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
+
+export const dynamic = "force-dynamic";
 import {
   AiServiceUnavailableError,
   generateInterviewQuestions,
@@ -12,11 +14,15 @@ import {
 import { getDb } from "@/lib/db";
 import { InterviewDocument, MockInterview } from "@/lib/db/schema";
 import { getServerEnv } from "@/lib/env";
+import { recordAiTelemetry } from "@/lib/observability/telemetry";
 import { ingestKnowledgeDocument } from "@/lib/rag/ingest";
 import {
   retrieveMultiSourceInterviewContext,
   verifyAccessibleDocIds,
 } from "@/lib/rag/interview-rag";
+import { inspectPromptSafety } from "@/lib/security/guardrails";
+import { enforceUserRateLimit } from "@/lib/security/http-rate-limit";
+import { RATE_LIMITS } from "@/lib/security/rate-limit";
 import {
   createInterviewInputSchema,
   formatLegacyDate,
@@ -60,6 +66,9 @@ export async function POST(request: Request) {
     if (!userId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+
+    const limited = enforceUserRateLimit(userId, RATE_LIMITS.createInterview);
+    if (limited) return limited;
 
     let body: unknown;
     try {
@@ -117,16 +126,51 @@ export async function POST(request: Request) {
       topKGlobal: 3,
     });
 
-    const aiResult = await generateInterviewQuestions({
-      jobPosition: parsed.data.jobPosition,
-      jobDesc: parsed.data.jobDesc,
-      jobExperience: parsed.data.jobExperience,
-      questionCount,
-      retrievedContexts: ragContext.promptContexts,
-    });
+    const safetyReport = inspectPromptSafety(
+      `${parsed.data.jobPosition}\n${parsed.data.jobDesc}\n${parsed.data.resumeText ?? ""}`
+    );
+    const aiStartedAt = Date.now();
+    let aiResult;
+    try {
+      aiResult = await generateInterviewQuestions({
+        jobPosition: parsed.data.jobPosition,
+        jobDesc: parsed.data.jobDesc,
+        jobExperience: parsed.data.jobExperience,
+        questionCount,
+        retrievedContexts: ragContext.promptContexts,
+      });
+    } catch (aiErr) {
+      await recordAiTelemetry({
+        userId,
+        operation: "generate_questions",
+        model: "gemini-3.8-flash",
+        status: "error",
+        latencyMs: Date.now() - aiStartedAt,
+        ragChunksUsed: ragContext.promptContexts.length,
+        metadata: safetyReport.flagged
+          ? { injectionSignals: safetyReport.signals }
+          : null,
+        errorMessage: aiErr instanceof Error ? aiErr.message : String(aiErr),
+      });
+      throw aiErr;
+    }
 
     const db = getDb();
     const mockId = randomUUID();
+
+    await recordAiTelemetry({
+      userId,
+      operation: "generate_questions",
+      model: aiResult.model,
+      status: "success",
+      latencyMs: aiResult.latencyMs,
+      usage: aiResult.usage,
+      ragChunksUsed: ragContext.promptContexts.length,
+      mockIdRef: mockId,
+      metadata: safetyReport.flagged
+        ? { injectionSignals: safetyReport.signals }
+        : null,
+    });
     const now = new Date();
     const ragContextMeta = {
       attachedDocIds: verifiedDocIds,

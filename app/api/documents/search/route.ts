@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
+import { recordAiTelemetry } from "@/lib/observability/telemetry";
 import { retrieveHybridContext } from "@/lib/rag/retriever";
+import { enforceUserRateLimit } from "@/lib/security/http-rate-limit";
+import { RATE_LIMITS } from "@/lib/security/rate-limit";
 import { searchKnowledgeInputSchema } from "@/lib/validations/interview";
 
 export async function POST(request: Request) {
@@ -9,6 +12,9 @@ export async function POST(request: Request) {
     if (!userId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+
+    const limited = enforceUserRateLimit(userId, RATE_LIMITS.searchKnowledge);
+    if (limited) return limited;
 
     let body: unknown;
     try {
@@ -31,12 +37,22 @@ export async function POST(request: Request) {
       );
     }
 
+    const startedAt = Date.now();
     const response = await retrieveHybridContext({
       query: parsed.data.query,
       userId,
       docTypes: parsed.data.docTypes,
       docIds: parsed.data.docIds,
       topK: parsed.data.topK,
+    });
+
+    await recordAiTelemetry({
+      userId,
+      operation: "hybrid_search",
+      model: response.embeddingModel,
+      status: "success",
+      latencyMs: Date.now() - startedAt,
+      ragChunksUsed: response.results.length,
     });
 
     return NextResponse.json(response);

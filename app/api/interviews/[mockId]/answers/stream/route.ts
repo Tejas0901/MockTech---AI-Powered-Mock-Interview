@@ -5,6 +5,8 @@ import {
   evaluateAndSaveAnswer,
   type EvaluationStage,
 } from "@/lib/rag/evaluate-and-save";
+import { enforceUserRateLimit } from "@/lib/security/http-rate-limit";
+import { RATE_LIMITS } from "@/lib/security/rate-limit";
 import { submitAnswerInputSchema } from "@/lib/validations/interview";
 
 const STAGE_MESSAGES: Record<EvaluationStage, string> = {
@@ -26,6 +28,12 @@ export async function POST(
   if (!access.ok) {
     return NextResponse.json({ error: access.error }, { status: access.status });
   }
+
+  const limited = enforceUserRateLimit(
+    access.userId,
+    RATE_LIMITS.evaluateAnswer
+  );
+  if (limited) return limited;
 
   let body: unknown;
   try {

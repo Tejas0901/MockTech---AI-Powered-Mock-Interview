@@ -197,9 +197,55 @@ export const InterviewDocument = pgTable(
   })
 );
 
+export type AiOperationType =
+  | "generate_questions"
+  | "evaluate_answer"
+  | "evaluate_followup"
+  | "transcribe_audio"
+  | "ingest_document"
+  | "hybrid_search";
+
+export const AiTelemetryLog = pgTable(
+  "ai_telemetry_logs",
+  {
+    id: serial("id").primaryKey(),
+    userId: varchar("userId", { length: 255 }),
+    operation: varchar("operation", { length: 80 })
+      .$type<AiOperationType>()
+      .notNull(),
+    model: varchar("model", { length: 120 }).notNull(),
+    status: varchar("status", { length: 20 })
+      .$type<"success" | "error">()
+      .notNull(),
+    latencyMs: integer("latencyMs").notNull(),
+    promptTokens: integer("promptTokens"),
+    completionTokens: integer("completionTokens"),
+    totalTokens: integer("totalTokens"),
+    estimatedCostUsd: varchar("estimatedCostUsd", { length: 32 }),
+    ragChunksUsed: integer("ragChunksUsed"),
+    mockIdRef: varchar("mockIdRef", { length: 120 }),
+    metadata: jsonb("metadata").$type<Record<string, unknown> | null>(),
+    errorMessage: text("errorMessage"),
+    createdAt: timestamp("createdAt", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => ({
+    userCreatedIdx: index("ai_telemetry_user_created_idx").on(
+      table.userId,
+      table.createdAt
+    ),
+    opCreatedIdx: index("ai_telemetry_op_created_idx").on(
+      table.operation,
+      table.createdAt
+    ),
+  })
+);
+
 export type MockInterviewRow = typeof MockInterview.$inferSelect;
 export type NewMockInterviewRow = typeof MockInterview.$inferInsert;
 export type UserAnswerRow = typeof UserAnswer.$inferSelect;
 export type NewUserAnswerRow = typeof UserAnswer.$inferInsert;
 export type KnowledgeDocumentRow = typeof KnowledgeDocument.$inferSelect;
 export type DocumentChunkRow = typeof DocumentChunk.$inferSelect;
+export type AiTelemetryLogRow = typeof AiTelemetryLog.$inferSelect;

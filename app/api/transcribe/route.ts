@@ -2,6 +2,9 @@ import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { AiServiceUnavailableError } from "@/lib/ai/gemini";
 import { transcribeAudioFile } from "@/lib/ai/transcribe";
+import { recordAiTelemetry } from "@/lib/observability/telemetry";
+import { enforceUserRateLimit } from "@/lib/security/http-rate-limit";
+import { RATE_LIMITS } from "@/lib/security/rate-limit";
 
 export async function POST(request: Request) {
   try {
@@ -9,6 +12,9 @@ export async function POST(request: Request) {
     if (!userId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+
+    const limited = enforceUserRateLimit(userId, RATE_LIMITS.transcribeAudio);
+    if (limited) return limited;
 
     const contentType = request.headers.get("content-type") || "";
     if (!contentType.includes("multipart/form-data")) {
@@ -33,6 +39,14 @@ export async function POST(request: Request) {
       audio,
       typeof contextHint === "string" ? contextHint : undefined
     );
+
+    await recordAiTelemetry({
+      userId,
+      operation: "transcribe_audio",
+      model: result.model,
+      status: "success",
+      latencyMs: result.latencyMs,
+    });
 
     return NextResponse.json(result);
   } catch (error) {

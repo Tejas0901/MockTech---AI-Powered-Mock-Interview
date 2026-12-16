@@ -407,3 +407,59 @@ export function searchKnowledgeBase(payload: {
     body: JSON.stringify(payload),
   });
 }
+
+export interface ObservabilityTelemetrySummary {
+  totalCalls: number;
+  successRate: number;
+  p50LatencyMs: number;
+  p95LatencyMs: number;
+  totalTokens: number;
+  totalCostUsd: number;
+  byOperation: Array<{
+    operation: string;
+    count: number;
+    avgLatencyMs: number;
+    tokens: number;
+  }>;
+  recentLogs: Array<{
+    id: number;
+    operation: string;
+    model: string;
+    status: "success" | "error";
+    latencyMs: number;
+    totalTokens: number | null;
+    estimatedCostUsd: string | null;
+    ragChunksUsed: number | null;
+    createdAt: string;
+  }>;
+}
+
+export interface LatestEvalReport {
+  mode: string;
+  timestamp: string;
+  rag: {
+    totalCases: number;
+    meanRecallAt3: number;
+    meanRecallAt5: number;
+    meanMrr: number;
+    meanKeywordRecall: number;
+    avgLatencyMs: number;
+  };
+  rubric: {
+    totalCases: number;
+    bandAccuracyPct: number;
+    mae: number;
+    injectionBlocked: boolean;
+    avgLatencyMs: number;
+  };
+}
+
+export function fetchObservability() {
+  return apiFetchJson<{
+    telemetry: ObservabilityTelemetrySummary;
+    latestEval: LatestEvalReport | null;
+  }>("/api/observability", {
+    method: "GET",
+    cache: "no-store",
+  });
+}
