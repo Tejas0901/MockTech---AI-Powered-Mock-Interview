@@ -7,6 +7,7 @@ import React from 'react'
 
 const navItems = [
   { label: 'Dashboard', href: '/dashboard' },
+  { label: 'Knowledge Base', href: '/dashboard/knowledge' },
   { label: 'Questions', href: '/dashboard/questions' },
   { label: 'Upgrade', href: '/dashboard/upgrade' },
   { label: 'How it Works?', href: '/dashboard/how' },

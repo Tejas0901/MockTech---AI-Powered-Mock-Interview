@@ -171,12 +171,23 @@ function StartInterview({ params }: { params: { interviewId: string } }) {
     <div className="py-8">
       {/* Progress bar */}
       <div className="animate-fade-up mb-6">
-        <div className="mb-2 flex items-center justify-between text-sm font-medium text-gray-500">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-sm font-medium text-gray-500">
           <span>
             Question {activeQuestionIndex + 1} of {totalQuestions} · Answered{" "}
             {answeredIndices.size}/{totalQuestions}
           </span>
-          <span>{progressPercent}%</span>
+          <div className="flex items-center gap-3">
+            {(interviewData.ragContextMeta?.retrievedChunkCount ?? 0) > 0 && (
+              <span className="rounded-full border border-brand-200 bg-brand-50 px-2.5 py-0.5 text-xs font-medium text-brand-700">
+                RAG Grounded ·{" "}
+                {interviewData.ragContextMeta?.retrievedChunkCount} chunks
+                {interviewData.attachedDocuments?.length
+                  ? ` · ${interviewData.attachedDocuments.length} doc(s)`
+                  : ""}
+              </span>
+            )}
+            <span>{progressPercent}%</span>
+          </div>
         </div>
         <div className="h-2 w-full overflow-hidden rounded-full bg-brand-100">
           <div

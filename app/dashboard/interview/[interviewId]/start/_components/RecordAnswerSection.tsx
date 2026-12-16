@@ -333,6 +333,20 @@ const RecordAnswerSection = forwardRef<
               {savedAnswer.feedback}
             </p>
           )}
+          {savedAnswer.citations && savedAnswer.citations.length > 0 && (
+            <div className="mt-2.5 flex flex-wrap gap-1.5">
+              {savedAnswer.citations.map((cite) => (
+                <span
+                  key={cite.chunkId}
+                  className="rounded-full border border-emerald-200 bg-white/80 px-2 py-0.5 text-[11px] font-medium text-emerald-700"
+                >
+                  {cite.docTitle}
+                  {cite.sectionTitle ? ` · ${cite.sectionTitle}` : ""} (
+                  {cite.matchedBy})
+                </span>
+              ))}
+            </div>
+          )}
         </div>
       )}
     </div>

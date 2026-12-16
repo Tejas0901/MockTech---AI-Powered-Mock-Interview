@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { LoaderCircle, Plus } from "lucide-react";
+import { FileUp, LoaderCircle, Plus, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -14,19 +14,86 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { createInterview } from "@/lib/api/interviews";
+import {
+  createInterview,
+  fetchDocuments,
+  uploadDocumentFile,
+  type KnowledgeDocumentItem,
+} from "@/lib/api/interviews";
 
 function AddNewInterview() {
   const [openDialog, setOpenDialog] = useState(false);
   const [jobPosition, setJobPosition] = useState("");
   const [jobDesc, setJobDesc] = useState("");
   const [jobExperience, setJobExperience] = useState("");
+  const [resumeText, setResumeText] = useState("");
+
+  const [availableDocs, setAvailableDocs] = useState<KnowledgeDocumentItem[]>(
+    []
+  );
+  const [selectedDocIds, setSelectedDocIds] = useState<string[]>([]);
+  const [uploadingResume, setUploadingResume] = useState(false);
   const [loading, setLoading] = useState(false);
   const router = useRouter();
 
+  useEffect(() => {
+    if (!openDialog) return;
+    let cancelled = false;
+    fetchDocuments()
+      .then((res) => {
+        if (cancelled) return;
+        const personalDocs = (res.documents ?? []).filter((d) => !d.isGlobal);
+        setAvailableDocs(personalDocs);
+      })
+      .catch(() => {
+        // Non-blocking: user can still create interview without saved docs.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [openDialog]);
+
   const handleOpenChange = (nextOpen: boolean) => {
-    if (loading) return;
+    if (loading || uploadingResume) return;
     setOpenDialog(nextOpen);
+  };
+
+  const toggleDocSelection = (docId: string) => {
+    setSelectedDocIds((prev) =>
+      prev.includes(docId)
+        ? prev.filter((id) => id !== docId)
+        : [...prev, docId]
+    );
+  };
+
+  const handleQuickResumeUpload = async (
+    event: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    setUploadingResume(true);
+    try {
+      const formData = new FormData();
+      formData.append("docType", "resume");
+      formData.append("file", file);
+      const { document } = await uploadDocumentFile(formData);
+
+      setAvailableDocs((prev) =>
+        prev.some((d) => d.docId === document.docId) ? prev : [document, ...prev]
+      );
+      setSelectedDocIds((prev) =>
+        prev.includes(document.docId) ? prev : [...prev, document.docId]
+      );
+      toast.success(`Indexed & attached "${document.title}"`);
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Failed to upload resume"
+      );
+    } finally {
+      setUploadingResume(false);
+      event.target.value = "";
+    }
   };
 
   const onSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -54,12 +121,16 @@ function AddNewInterview() {
         jobPosition: trimmedRole,
         jobDesc: trimmedDesc,
         jobExperience: years,
+        documentIds: selectedDocIds.length > 0 ? selectedDocIds : undefined,
+        resumeText: resumeText.trim().length >= 20 ? resumeText.trim() : undefined,
       });
 
       setOpenDialog(false);
       setJobPosition("");
       setJobDesc("");
       setJobExperience("");
+      setResumeText("");
+      setSelectedDocIds([]);
       router.push(`/dashboard/interview/${response.mockId}`);
     } catch (error) {
       const message =
@@ -88,14 +159,14 @@ function AddNewInterview() {
       </button>
 
       <Dialog open={openDialog} onOpenChange={handleOpenChange}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="text-2xl font-bold">
               Tell us about your <span className="gradient-text">interview</span>
             </DialogTitle>
             <DialogDescription className="text-gray-500">
-              Add details about your job position, description, and years of
-              experience.
+              Add your target role details and optionally ground the interview in
+              your resume or knowledge base documents via Hybrid RAG.
             </DialogDescription>
           </DialogHeader>
 
@@ -107,32 +178,30 @@ function AddNewInterview() {
                 </label>
                 <Input
                   value={jobPosition}
-                  placeholder="Ex. Full Stack Developer"
+                  placeholder="Ex. AI Engineer / Full Stack Developer"
                   minLength={2}
                   maxLength={120}
                   required
                   disabled={loading}
-                  onChange={(event: React.ChangeEvent<HTMLInputElement>) =>
-                    setJobPosition(event.target.value)
-                  }
+                  onChange={(event) => setJobPosition(event.target.value)}
                 />
               </div>
+
               <div>
                 <label className="mb-1.5 block text-sm font-medium text-gray-700">
-                  Job Description / Tech Stack (In Short)
+                  Job Description / Tech Stack
                 </label>
                 <Textarea
                   value={jobDesc}
-                  placeholder="Ex. React, Next.js, Node.js, PostgreSQL, RAG pipelines"
+                  placeholder="Ex. Next.js, TypeScript, PostgreSQL, pgvector RAG, LLM evals"
                   minLength={5}
                   maxLength={4000}
                   required
                   disabled={loading}
-                  onChange={(event: React.ChangeEvent<HTMLTextAreaElement>) =>
-                    setJobDesc(event.target.value)
-                  }
+                  onChange={(event) => setJobDesc(event.target.value)}
                 />
               </div>
+
               <div>
                 <label className="mb-1.5 block text-sm font-medium text-gray-700">
                   Years of Experience
@@ -146,10 +215,71 @@ function AddNewInterview() {
                   step={1}
                   required
                   disabled={loading}
-                  onChange={(event: React.ChangeEvent<HTMLInputElement>) =>
-                    setJobExperience(event.target.value)
-                  }
+                  onChange={(event) => setJobExperience(event.target.value)}
                 />
+              </div>
+
+              {/* RAG Grounding Section */}
+              <div className="rounded-xl border border-brand-100 bg-brand-50/40 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-brand-700">
+                    <Sparkles className="h-3.5 w-3.5" /> RAG Grounding
+                    (Optional)
+                  </span>
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-brand-200 bg-white px-2.5 py-1 text-xs font-semibold text-brand-700 hover:bg-brand-50">
+                    {uploadingResume ? (
+                      <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <FileUp className="h-3.5 w-3.5" />
+                    )}
+                    {uploadingResume ? "Indexing..." : "Upload Resume PDF"}
+                    <input
+                      type="file"
+                      accept=".pdf,.txt,.md,application/pdf,text/plain,text/markdown"
+                      className="hidden"
+                      disabled={loading || uploadingResume}
+                      onChange={handleQuickResumeUpload}
+                    />
+                  </label>
+                </div>
+
+                {availableDocs.length > 0 && (
+                  <div className="mt-3">
+                    <p className="mb-1.5 text-xs text-gray-500">
+                      Attach indexed documents from your Knowledge Base:
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {availableDocs.map((doc) => {
+                        const checked = selectedDocIds.includes(doc.docId);
+                        return (
+                          <button
+                            key={doc.docId}
+                            type="button"
+                            onClick={() => toggleDocSelection(doc.docId)}
+                            className={`rounded-lg border px-2.5 py-1 text-xs font-medium transition-all ${
+                              checked
+                                ? "border-brand-500 bg-brand-600 text-white"
+                                : "border-gray-200 bg-white text-gray-700 hover:border-brand-300"
+                            }`}
+                          >
+                            {doc.title} ({doc.chunkCount})
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                <div className="mt-3">
+                  <Textarea
+                    rows={3}
+                    value={resumeText}
+                    disabled={loading}
+                    onChange={(event) => setResumeText(event.target.value)}
+                    placeholder="Or paste key resume highlights/projects here to personalize questions..."
+                    className="bg-white text-xs"
+                  />
+                </div>
               </div>
             </div>
 
@@ -157,15 +287,16 @@ function AddNewInterview() {
               <Button
                 type="button"
                 variant="ghost"
-                disabled={loading}
+                disabled={loading || uploadingResume}
                 onClick={() => setOpenDialog(false)}
               >
                 Cancel
               </Button>
-              <Button type="submit" disabled={loading}>
+              <Button type="submit" disabled={loading || uploadingResume}>
                 {loading ? (
                   <>
-                    <LoaderCircle className="animate-spin" /> Generating from AI
+                    <LoaderCircle className="animate-spin" /> Generating with
+                    RAG...
                   </>
                 ) : (
                   "Start Interview"

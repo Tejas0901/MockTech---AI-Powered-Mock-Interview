@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { Check, Lightbulb, Volume2 } from "lucide-react";
+import { BookOpen, Check, Lightbulb, Volume2 } from "lucide-react";
 import { toast } from "sonner";
 import type { InterviewQuestionItem } from "@/lib/api/interviews";
 
@@ -62,6 +62,13 @@ function QuestionsSection({
       <h2 className="mt-6 text-lg font-medium leading-relaxed text-gray-900 md:text-xl">
         {activeQuestion?.question}
       </h2>
+
+      {activeQuestion?.groundedIn && (
+        <div className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-brand-200 bg-brand-50/70 px-3 py-1 text-xs font-medium text-brand-700">
+          <BookOpen className="h-3.5 w-3.5" />
+          Grounded in: {activeQuestion.groundedIn}
+        </div>
+      )}
 
       <button
         type="button"

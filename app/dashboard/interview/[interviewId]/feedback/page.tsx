@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
+  BookOpen,
   CheckCircle2,
   ChevronsUpDown,
   FileSearch,
@@ -196,6 +197,37 @@ function Feedback({ params }: { params: { interviewId: string } }) {
                       </span>
                       <p className="mt-1">{item.feedback}</p>
                     </div>
+                    {item.citations && item.citations.length > 0 && (
+                      <div className="rounded-xl border border-gray-200 bg-gray-50/80 p-3 text-xs text-gray-700">
+                        <span className="flex items-center gap-1.5 font-semibold text-gray-800">
+                          <BookOpen className="h-3.5 w-3.5 text-brand-600" />
+                          Grounded Sources (Hybrid RAG)
+                        </span>
+                        <div className="mt-2 space-y-2">
+                          {item.citations.map((cite) => (
+                            <div
+                              key={cite.chunkId}
+                              className="rounded-lg border border-gray-100 bg-white p-2.5"
+                            >
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <span className="font-semibold text-gray-900">
+                                  {cite.docTitle}
+                                  {cite.sectionTitle
+                                    ? ` · ${cite.sectionTitle}`
+                                    : ""}
+                                </span>
+                                <span className="rounded-full bg-brand-50 px-2 py-0.5 text-[11px] font-medium text-brand-700">
+                                  {cite.matchedBy} · RRF {cite.score.toFixed(4)}
+                                </span>
+                              </div>
+                              <p className="mt-1 text-gray-500">
+                                {cite.snippet}
+                              </p>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 </CollapsibleContent>
               </Collapsible>

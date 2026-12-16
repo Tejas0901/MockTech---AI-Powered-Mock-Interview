@@ -1,3 +1,53 @@
+export type KnowledgeDocType = "resume" | "job_description" | "prep_doc";
+
+export interface RagCitationItem {
+  chunkId: number;
+  docId: string;
+  docTitle: string;
+  docType: KnowledgeDocType;
+  sectionTitle: string | null;
+  snippet: string;
+  score: number;
+  matchedBy: "hybrid" | "vector" | "keyword";
+}
+
+export interface RagContextMeta {
+  attachedDocIds: string[];
+  retrievedChunkCount: number;
+  embeddingModel?: string;
+}
+
+export interface AttachedDocumentSummary {
+  docId: string;
+  title: string;
+  docType: KnowledgeDocType;
+}
+
+export interface KnowledgeDocumentItem {
+  id: number;
+  docId: string;
+  docType: KnowledgeDocType;
+  title: string;
+  sourceFilename: string | null;
+  isGlobal: boolean;
+  rawTextLength: number;
+  chunkCount: number;
+  createdAt: string;
+}
+
+export interface HybridSearchResultItem {
+  chunkId: number;
+  docId: string;
+  docTitle: string;
+  docType: KnowledgeDocType;
+  sectionTitle: string | null;
+  content: string;
+  rrfScore: number;
+  denseRank: number | null;
+  lexicalRank: number | null;
+  matchedBy: "hybrid" | "vector" | "keyword";
+}
+
 export interface InterviewSummary {
   id: number;
   mockId: string;
@@ -7,11 +57,14 @@ export interface InterviewSummary {
   createdAt: string | null;
   createdTimestamp?: string | Date | null;
   questionCount: number;
+  ragContextMeta?: RagContextMeta | null;
+  attachedDocuments?: AttachedDocumentSummary[];
 }
 
 export interface InterviewQuestionItem {
   index: number;
   question: string;
+  groundedIn?: string | null;
 }
 
 export interface SavedAnswerItem {
@@ -22,6 +75,7 @@ export interface SavedAnswerItem {
   feedback: string | null;
   rating: string | null;
   score: number | null;
+  citations?: RagCitationItem[] | null;
   submittedAt: string | Date | null;
 }
 
@@ -47,10 +101,13 @@ export class ApiRequestError extends Error {
 }
 
 async function apiFetchJson<T>(url: string, init?: RequestInit): Promise<T> {
+  const isFormData =
+    typeof FormData !== "undefined" && init?.body instanceof FormData;
+
   const response = await fetch(url, {
     ...init,
     headers: {
-      "Content-Type": "application/json",
+      ...(isFormData ? {} : { "Content-Type": "application/json" }),
       ...(init?.headers ?? {}),
     },
   });
@@ -83,6 +140,8 @@ export function createInterview(payload: {
   jobPosition: string;
   jobDesc: string;
   jobExperience: number;
+  documentIds?: string[];
+  resumeText?: string;
 }) {
   return apiFetchJson<{ mockId: string; interview: InterviewSummary }>(
     "/api/interviews",
@@ -139,5 +198,61 @@ export function fetchInterviewFeedback(mockId: string) {
   }>(`/api/interviews/${encodeURIComponent(mockId)}/feedback`, {
     method: "GET",
     cache: "no-store",
+  });
+}
+
+export function fetchDocuments() {
+  return apiFetchJson<{ documents: KnowledgeDocumentItem[] }>("/api/documents", {
+    method: "GET",
+    cache: "no-store",
+  });
+}
+
+export function uploadDocumentFile(formData: FormData) {
+  return apiFetchJson<{
+    document: KnowledgeDocumentItem;
+    deduplicated: boolean;
+  }>("/api/documents", {
+    method: "POST",
+    body: formData,
+  });
+}
+
+export function createTextDocument(payload: {
+  docType: KnowledgeDocType;
+  title: string;
+  content: string;
+}) {
+  return apiFetchJson<{
+    document: KnowledgeDocumentItem;
+    deduplicated: boolean;
+  }>("/api/documents", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function deleteDocument(docId: string) {
+  return apiFetchJson<{ deleted: boolean }>(
+    `/api/documents/${encodeURIComponent(docId)}`,
+    {
+      method: "DELETE",
+    }
+  );
+}
+
+export function searchKnowledgeBase(payload: {
+  query: string;
+  docTypes?: KnowledgeDocType[];
+  docIds?: string[];
+  topK?: number;
+}) {
+  return apiFetchJson<{
+    results: HybridSearchResultItem[];
+    citations: RagCitationItem[];
+    embeddingModel: string;
+  }>("/api/documents/search", {
+    method: "POST",
+    body: JSON.stringify(payload),
   });
 }
