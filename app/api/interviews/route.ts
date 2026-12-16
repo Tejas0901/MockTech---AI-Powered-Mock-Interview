@@ -10,8 +10,13 @@ import {
   listAuthorizedInterviews,
 } from "@/lib/auth/interview-access";
 import { getDb } from "@/lib/db";
-import { MockInterview } from "@/lib/db/schema";
+import { InterviewDocument, MockInterview } from "@/lib/db/schema";
 import { getServerEnv } from "@/lib/env";
+import { ingestKnowledgeDocument } from "@/lib/rag/ingest";
+import {
+  retrieveMultiSourceInterviewContext,
+  verifyAccessibleDocIds,
+} from "@/lib/rag/interview-rag";
 import {
   createInterviewInputSchema,
   formatLegacyDate,
@@ -36,6 +41,7 @@ export async function GET() {
       createdTimestamp: row.createdTimestamp,
       questionCount:
         row.questionCount ?? parseStoredQuestions(row.jsonMockResp).length,
+      ragContextMeta: row.ragContextMeta ?? null,
     }));
 
     return NextResponse.json({ interviews });
@@ -82,16 +88,51 @@ export async function POST(request: Request) {
     const questionCount =
       parsed.data.questionCount ?? env.interviewQuestionCount;
 
+    const requestedDocIds = parsed.data.documentIds ?? [];
+    const verifiedDocIds = await verifyAccessibleDocIds(userId, requestedDocIds);
+
+    // Auto-index pasted resume text if supplied directly in the create modal.
+    if (parsed.data.resumeText && parsed.data.resumeText.trim().length >= 20) {
+      try {
+        const ingestedResume = await ingestKnowledgeDocument({
+          userId,
+          isGlobal: false,
+          docType: "resume",
+          title: `${parsed.data.jobPosition} Candidate Resume`,
+          content: parsed.data.resumeText,
+        });
+        if (!verifiedDocIds.includes(ingestedResume.document.docId)) {
+          verifiedDocIds.push(ingestedResume.document.docId);
+        }
+      } catch (ingestError) {
+        console.warn("[rag] Resume auto-ingest skipped:", ingestError);
+      }
+    }
+
+    const ragContext = await retrieveMultiSourceInterviewContext({
+      userId,
+      query: `${parsed.data.jobPosition}\n${parsed.data.jobDesc}`,
+      attachedDocIds: verifiedDocIds,
+      topKAttached: 4,
+      topKGlobal: 3,
+    });
+
     const aiResult = await generateInterviewQuestions({
       jobPosition: parsed.data.jobPosition,
       jobDesc: parsed.data.jobDesc,
       jobExperience: parsed.data.jobExperience,
       questionCount,
+      retrievedContexts: ragContext.promptContexts,
     });
 
     const db = getDb();
     const mockId = randomUUID();
     const now = new Date();
+    const ragContextMeta = {
+      attachedDocIds: verifiedDocIds,
+      retrievedChunkCount: ragContext.promptContexts.length,
+      embeddingModel: ragContext.embeddingModel,
+    };
 
     const [created] = await db
       .insert(MockInterview)
@@ -106,6 +147,7 @@ export async function POST(request: Request) {
         createdBy,
         createdAt: formatLegacyDate(now),
         createdTimestamp: now,
+        ragContextMeta,
       })
       .returning({
         id: MockInterview.id,
@@ -115,7 +157,20 @@ export async function POST(request: Request) {
         jobExperience: MockInterview.jobExperience,
         questionCount: MockInterview.questionCount,
         createdAt: MockInterview.createdAt,
+        ragContextMeta: MockInterview.ragContextMeta,
       });
+
+    if (verifiedDocIds.length > 0) {
+      await db
+        .insert(InterviewDocument)
+        .values(
+          verifiedDocIds.map((docIdRef) => ({
+            mockIdRef: mockId,
+            docIdRef,
+          }))
+        )
+        .onConflictDoNothing();
+    }
 
     return NextResponse.json(
       {
@@ -125,6 +180,7 @@ export async function POST(request: Request) {
           model: aiResult.model,
           latencyMs: aiResult.latencyMs,
           usage: aiResult.usage,
+          ragChunksUsed: ragContext.promptContexts.length,
         },
       },
       { status: 201 }

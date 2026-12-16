@@ -1,0 +1,175 @@
+import { NextResponse } from "next/server";
+import { auth } from "@clerk/nextjs/server";
+import { desc, eq, or } from "drizzle-orm";
+import { getDb } from "@/lib/db";
+import { KnowledgeDocument, type KnowledgeDocType } from "@/lib/db/schema";
+import {
+  ensureGlobalPrepKnowledgeSeeded,
+  ingestKnowledgeDocument,
+} from "@/lib/rag/ingest";
+import { extractTextFromUploadedFile } from "@/lib/rag/pdf";
+import {
+  createDocumentInputSchema,
+  knowledgeDocTypeSchema,
+} from "@/lib/validations/interview";
+
+export async function GET() {
+  try {
+    const { userId } = auth();
+    if (!userId) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    // Seed built-in engineering prep knowledge base once if missing.
+    try {
+      await ensureGlobalPrepKnowledgeSeeded();
+    } catch (seedError) {
+      console.warn("[documents] Built-in KB seed skipped:", seedError);
+    }
+
+    const db = getDb();
+    const documents = await db
+      .select({
+        id: KnowledgeDocument.id,
+        docId: KnowledgeDocument.docId,
+        docType: KnowledgeDocument.docType,
+        title: KnowledgeDocument.title,
+        sourceFilename: KnowledgeDocument.sourceFilename,
+        isGlobal: KnowledgeDocument.isGlobal,
+        rawTextLength: KnowledgeDocument.rawTextLength,
+        chunkCount: KnowledgeDocument.chunkCount,
+        createdAt: KnowledgeDocument.createdAt,
+      })
+      .from(KnowledgeDocument)
+      .where(
+        or(
+          eq(KnowledgeDocument.userId, userId),
+          eq(KnowledgeDocument.isGlobal, true)
+        )
+      )
+      .orderBy(desc(KnowledgeDocument.isGlobal), desc(KnowledgeDocument.id));
+
+    return NextResponse.json({ documents });
+  } catch (error) {
+    console.error("GET /api/documents failed:", error);
+    return NextResponse.json(
+      { error: "Failed to load knowledge documents" },
+      { status: 500 }
+    );
+  }
+}
+
+export async function POST(request: Request) {
+  try {
+    const { userId } = auth();
+    if (!userId) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const contentType = request.headers.get("content-type") || "";
+    let docType: KnowledgeDocType;
+    let title: string;
+    let content: string;
+    let sourceFilename: string | null = null;
+    let pageCount: number | null = null;
+
+    if (contentType.includes("multipart/form-data")) {
+      const formData = await request.formData();
+      const rawDocType = formData.get("docType");
+      const rawTitle = formData.get("title");
+      const file = formData.get("file");
+
+      const parsedType = knowledgeDocTypeSchema.safeParse(rawDocType);
+      if (!parsedType.success) {
+        return NextResponse.json(
+          { error: "Invalid document type" },
+          { status: 400 }
+        );
+      }
+
+      if (!(file instanceof File)) {
+        return NextResponse.json(
+          { error: "Please attach a .pdf, .txt, or .md file." },
+          { status: 400 }
+        );
+      }
+
+      let extracted;
+      try {
+        extracted = await extractTextFromUploadedFile(file);
+      } catch (err) {
+        return NextResponse.json(
+          {
+            error:
+              err instanceof Error ? err.message : "Could not read uploaded file",
+          },
+          { status: 400 }
+        );
+      }
+
+      docType = parsedType.data;
+      sourceFilename = file.name;
+      pageCount = extracted.pageCount;
+      content = extracted.text;
+      title =
+        typeof rawTitle === "string" && rawTitle.trim().length >= 2
+          ? rawTitle.trim()
+          : file.name.replace(/\.[^.]+$/, "");
+    } else {
+      let body: unknown;
+      try {
+        body = await request.json();
+      } catch {
+        return NextResponse.json(
+          { error: "Invalid JSON request body" },
+          { status: 400 }
+        );
+      }
+
+      const parsed = createDocumentInputSchema.safeParse(body);
+      if (!parsed.success) {
+        return NextResponse.json(
+          {
+            error: parsed.error.issues[0]?.message || "Invalid document payload",
+            issues: parsed.error.issues,
+          },
+          { status: 400 }
+        );
+      }
+
+      docType = parsed.data.docType;
+      title = parsed.data.title;
+      content = parsed.data.content;
+    }
+
+    const result = await ingestKnowledgeDocument({
+      userId,
+      isGlobal: false,
+      docType,
+      title,
+      content,
+      sourceFilename,
+      metadata: pageCount ? { pageCount } : null,
+    });
+
+    return NextResponse.json(
+      {
+        document: result.document,
+        deduplicated: result.deduplicated,
+        embeddingModel: result.embeddingModel,
+      },
+      { status: result.deduplicated ? 200 : 201 }
+    );
+  } catch (error) {
+    console.error("POST /api/documents failed:", error);
+    return NextResponse.json(
+      {
+        error:
+          error instanceof Error
+            ? error.message
+            : "Failed to index knowledge document",
+      },
+      { status: 500 }
+    );
+  }
+}

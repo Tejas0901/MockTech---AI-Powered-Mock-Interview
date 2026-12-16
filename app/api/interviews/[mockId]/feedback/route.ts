@@ -29,6 +29,7 @@ export async function GET(
         feedback: UserAnswer.feedback,
         rating: UserAnswer.rating,
         score: UserAnswer.score,
+        citations: UserAnswer.citations,
         createdAt: UserAnswer.createdAt,
         submittedAt: UserAnswer.submittedAt,
       })

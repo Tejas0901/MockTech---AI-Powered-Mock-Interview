@@ -1,5 +1,36 @@
 import { z } from "zod";
 
+export const knowledgeDocTypeSchema = z.enum([
+  "resume",
+  "job_description",
+  "prep_doc",
+]);
+
+export const createDocumentInputSchema = z.object({
+  docType: knowledgeDocTypeSchema,
+  title: z
+    .string()
+    .trim()
+    .min(2, "Document title must be at least 2 characters")
+    .max(160, "Document title must be 160 characters or fewer"),
+  content: z
+    .string()
+    .trim()
+    .min(20, "Document content must be at least 20 characters")
+    .max(50000, "Document content must be 50000 characters or fewer"),
+});
+
+export const searchKnowledgeInputSchema = z.object({
+  query: z
+    .string()
+    .trim()
+    .min(2, "Search query must be at least 2 characters")
+    .max(500, "Search query must be 500 characters or fewer"),
+  docTypes: z.array(knowledgeDocTypeSchema).optional(),
+  docIds: z.array(z.string().trim().min(1)).max(20).optional(),
+  topK: z.coerce.number().int().min(1).max(20).default(6),
+});
+
 export const createInterviewInputSchema = z.object({
   jobPosition: z
     .string()
@@ -17,11 +48,14 @@ export const createInterviewInputSchema = z.object({
     .min(0, "Years of experience cannot be negative")
     .max(60, "Years of experience must be 60 or fewer"),
   questionCount: z.coerce.number().int().min(1).max(15).optional(),
+  documentIds: z.array(z.string().trim().min(1)).max(10).optional(),
+  resumeText: z.string().trim().max(25000).optional(),
 });
 
 export const interviewQuestionSchema = z.object({
   question: z.string().trim().min(1),
   answer: z.string().trim().min(1),
+  groundedIn: z.string().trim().max(160).optional(),
 });
 
 export const generatedQuestionsSchema = z
@@ -46,6 +80,8 @@ export type CreateInterviewInput = z.infer<typeof createInterviewInputSchema>;
 export type InterviewQuestion = z.infer<typeof interviewQuestionSchema>;
 export type SubmitAnswerInput = z.infer<typeof submitAnswerInputSchema>;
 export type AnswerEvaluation = z.infer<typeof answerEvaluationSchema>;
+export type CreateDocumentInput = z.infer<typeof createDocumentInputSchema>;
+export type SearchKnowledgeInput = z.infer<typeof searchKnowledgeInputSchema>;
 
 /**
  * Strip markdown code fences or surrounding prose so JSON.parse receives
@@ -69,7 +105,7 @@ export function stripJsonCodeFences(text: string): string {
 
 /**
  * Normalize raw LLM or DB-stored question payloads (either a plain array or
- * { interviewQuestions | questions }) into validated { question, answer }[].
+ * { interviewQuestions | questions }) into validated { question, answer, groundedIn? }[].
  */
 export function extractValidQuestions(data: unknown): InterviewQuestion[] {
   const candidate = Array.isArray(data)

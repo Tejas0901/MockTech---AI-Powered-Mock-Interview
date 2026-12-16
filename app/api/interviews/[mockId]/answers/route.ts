@@ -8,6 +8,10 @@ import { getAuthorizedInterview } from "@/lib/auth/interview-access";
 import { getDb } from "@/lib/db";
 import { UserAnswer } from "@/lib/db/schema";
 import {
+  getAttachedInterviewDocIds,
+  retrieveMultiSourceInterviewContext,
+} from "@/lib/rag/interview-rag";
+import {
   formatLegacyDate,
   parseStoredQuestions,
   submitAnswerInputSchema,
@@ -36,6 +40,7 @@ export async function GET(
         feedback: UserAnswer.feedback,
         rating: UserAnswer.rating,
         score: UserAnswer.score,
+        citations: UserAnswer.citations,
         submittedAt: UserAnswer.submittedAt,
       })
       .from(UserAnswer)
@@ -96,12 +101,24 @@ export async function POST(
       );
     }
 
+    const attachedDocIds = await getAttachedInterviewDocIds(
+      access.interview.mockId
+    );
+    const ragContext = await retrieveMultiSourceInterviewContext({
+      userId: access.userId,
+      query: `${targetQuestion.question}\n${parsed.data.userAns.slice(0, 400)}`,
+      attachedDocIds,
+      topKAttached: 2,
+      topKGlobal: 2,
+    });
+
     const aiResult = await evaluateInterviewAnswer({
       jobPosition: access.interview.jobPosition,
       jobExperience: access.interview.jobExperience,
       question: targetQuestion.question,
       referenceAnswer: targetQuestion.answer,
       userAnswer: parsed.data.userAns,
+      retrievedContexts: ragContext.promptContexts,
     });
 
     const db = getDb();
@@ -133,6 +150,7 @@ export async function POST(
       userEmail: access.primaryEmail ?? access.interview.createdBy,
       createdAt: formatLegacyDate(now),
       submittedAt: now,
+      citations: ragContext.citations,
     };
 
     const [saved] = existingRows[0]
@@ -148,6 +166,7 @@ export async function POST(
             feedback: UserAnswer.feedback,
             rating: UserAnswer.rating,
             score: UserAnswer.score,
+            citations: UserAnswer.citations,
             submittedAt: UserAnswer.submittedAt,
           })
       : await db.insert(UserAnswer).values(payload).returning({
@@ -158,6 +177,7 @@ export async function POST(
           feedback: UserAnswer.feedback,
           rating: UserAnswer.rating,
           score: UserAnswer.score,
+          citations: UserAnswer.citations,
           submittedAt: UserAnswer.submittedAt,
         });
 
@@ -167,6 +187,7 @@ export async function POST(
         model: aiResult.model,
         latencyMs: aiResult.latencyMs,
         usage: aiResult.usage,
+        ragCitationsCount: ragContext.citations.length,
       },
     });
   } catch (error) {

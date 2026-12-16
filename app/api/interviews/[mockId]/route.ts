@@ -2,7 +2,12 @@ import { NextResponse } from "next/server";
 import { asc, eq } from "drizzle-orm";
 import { getAuthorizedInterview } from "@/lib/auth/interview-access";
 import { getDb } from "@/lib/db";
-import { MockInterview, UserAnswer } from "@/lib/db/schema";
+import {
+  InterviewDocument,
+  KnowledgeDocument,
+  MockInterview,
+  UserAnswer,
+} from "@/lib/db/schema";
 import { parseStoredQuestions } from "@/lib/validations/interview";
 
 export async function GET(
@@ -20,20 +25,36 @@ export async function GET(
 
     const questions = parseStoredQuestions(access.interview.jsonMockResp);
     const db = getDb();
-    const savedAnswers = await db
-      .select({
-        id: UserAnswer.id,
-        questionIndex: UserAnswer.questionIndex,
-        question: UserAnswer.question,
-        userAns: UserAnswer.userAns,
-        rating: UserAnswer.rating,
-        score: UserAnswer.score,
-        feedback: UserAnswer.feedback,
-        submittedAt: UserAnswer.submittedAt,
-      })
-      .from(UserAnswer)
-      .where(eq(UserAnswer.mockIdRef, access.interview.mockId))
-      .orderBy(asc(UserAnswer.questionIndex), asc(UserAnswer.id));
+
+    const [savedAnswers, attachedDocuments] = await Promise.all([
+      db
+        .select({
+          id: UserAnswer.id,
+          questionIndex: UserAnswer.questionIndex,
+          question: UserAnswer.question,
+          userAns: UserAnswer.userAns,
+          rating: UserAnswer.rating,
+          score: UserAnswer.score,
+          feedback: UserAnswer.feedback,
+          citations: UserAnswer.citations,
+          submittedAt: UserAnswer.submittedAt,
+        })
+        .from(UserAnswer)
+        .where(eq(UserAnswer.mockIdRef, access.interview.mockId))
+        .orderBy(asc(UserAnswer.questionIndex), asc(UserAnswer.id)),
+      db
+        .select({
+          docId: KnowledgeDocument.docId,
+          title: KnowledgeDocument.title,
+          docType: KnowledgeDocument.docType,
+        })
+        .from(InterviewDocument)
+        .innerJoin(
+          KnowledgeDocument,
+          eq(InterviewDocument.docIdRef, KnowledgeDocument.docId)
+        )
+        .where(eq(InterviewDocument.mockIdRef, access.interview.mockId)),
+    ]);
 
     return NextResponse.json({
       interview: {
@@ -44,11 +65,14 @@ export async function GET(
         jobExperience: access.interview.jobExperience,
         createdAt: access.interview.createdAt,
         questionCount: questions.length,
+        ragContextMeta: access.interview.ragContextMeta ?? null,
+        attachedDocuments,
       },
       // Do not expose reference answers to the client during an active interview.
       questions: questions.map((q, index) => ({
         index,
         question: q.question,
+        groundedIn: q.groundedIn ?? null,
       })),
       answers: savedAnswers,
     });
@@ -75,6 +99,9 @@ export async function DELETE(
     }
 
     const db = getDb();
+    await db
+      .delete(InterviewDocument)
+      .where(eq(InterviewDocument.mockIdRef, access.interview.mockId));
     await db
       .delete(UserAnswer)
       .where(eq(UserAnswer.mockIdRef, access.interview.mockId));
