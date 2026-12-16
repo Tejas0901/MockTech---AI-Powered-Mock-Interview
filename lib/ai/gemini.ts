@@ -2,8 +2,10 @@ import "server-only";
 import {
   FunctionDeclarationSchemaType,
   GoogleGenerativeAI,
+  GoogleGenerativeAIFetchError,
   HarmBlockThreshold,
   HarmCategory,
+  type GenerativeModel,
   type ResponseSchema,
   type SafetySetting,
   type UsageMetadata,
@@ -19,7 +21,61 @@ import {
   type InterviewQuestion,
 } from "@/lib/validations/interview";
 
-const DEFAULT_MODEL = "gemini-2.5-flash";
+const DEFAULT_MODEL = "gemini-3.8-flash";
+const FALLBACK_MODELS = [
+  "gemini-3.8-flash",
+  "gemini-3.1-flash-lite",
+  "gemini-flash-lite-latest",
+  "gemini-2.5-flash",
+];
+const TRANSIENT_STATUS_CODES = new Set([429, 500, 502, 503, 504]);
+
+export class AiServiceUnavailableError extends Error {
+  readonly status: number;
+
+  constructor(message: string, status = 503) {
+    super(message);
+    this.name = "AiServiceUnavailableError";
+    this.status = status;
+  }
+}
+
+function getHttpStatus(error: unknown): number | undefined {
+  if (error instanceof GoogleGenerativeAIFetchError) {
+    return error.status;
+  }
+  if (typeof error === "object" && error !== null && "status" in error) {
+    const status = (error as { status?: unknown }).status;
+    return typeof status === "number" ? status : undefined;
+  }
+  return undefined;
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function generateContentWithRetry(
+  model: GenerativeModel,
+  prompt: string,
+  maxAttempts = 1
+) {
+  let lastError: unknown;
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    try {
+      return await model.generateContent(prompt);
+    } catch (error) {
+      lastError = error;
+      const status = getHttpStatus(error);
+      if (!status || !TRANSIENT_STATUS_CODES.has(status) || attempt === maxAttempts - 1) {
+        throw error;
+      }
+      const backoffMs = 400 * (attempt + 1) + Math.floor(Math.random() * 150);
+      await sleep(backoffMs);
+    }
+  }
+  throw lastError;
+}
 
 const safetySettings: SafetySetting[] = [
   {
@@ -78,58 +134,92 @@ export async function generateStructuredJson<T>({
   preprocess,
   responseSchema,
   temperature = 0.4,
-  modelName = DEFAULT_MODEL,
+  modelName = process.env.GEMINI_MODEL || DEFAULT_MODEL,
 }: GenerateStructuredJsonParams<T>): Promise<StructuredAiResult<T>> {
   const genAI = getGenAIClient();
-  const model = genAI.getGenerativeModel({
-    model: modelName,
-    systemInstruction,
-    safetySettings,
-    generationConfig: {
-      temperature,
-      topP: 0.95,
-      topK: 40,
-      maxOutputTokens: 8192,
-      responseMimeType: "application/json",
-      ...(responseSchema ? { responseSchema } : {}),
-    },
-  });
-
-  let lastError: Error | null = null;
-  let prompt = userPrompt;
+  const candidateModels = Array.from(new Set([modelName, ...FALLBACK_MODELS]));
   const startedAt = Date.now();
+  let lastError: Error | null = null;
+  let transientStatus: number | undefined;
 
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const result = await model.generateContent(prompt);
-    const rawText = result.response.text();
+  for (let idx = 0; idx < candidateModels.length; idx++) {
+    const activeModel = candidateModels[idx];
+    const isLastModel = idx === candidateModels.length - 1;
+    const model = genAI.getGenerativeModel({
+      model: activeModel,
+      systemInstruction,
+      safetySettings,
+      generationConfig: {
+        temperature,
+        topP: 0.95,
+        topK: 40,
+        maxOutputTokens: 8192,
+        responseMimeType: "application/json",
+        ...(responseSchema ? { responseSchema } : {}),
+      },
+    });
 
-    try {
-      const parsedJson = JSON.parse(stripJsonCodeFences(rawText));
-      const normalized = preprocess ? preprocess(parsedJson) : parsedJson;
-      const validated = schema.safeParse(normalized);
+    let prompt = userPrompt;
+    let shouldTryFallbackModel = false;
 
-      if (validated.success) {
-        return {
-          data: validated.data,
-          model: modelName,
-          latencyMs: Date.now() - startedAt,
-          usage: result.response.usageMetadata ?? null,
-        };
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const result = await generateContentWithRetry(
+          model,
+          prompt,
+          isLastModel ? 2 : 1
+        );
+        const rawText = result.response.text();
+        const parsedJson = JSON.parse(stripJsonCodeFences(rawText));
+        const normalized = preprocess ? preprocess(parsedJson) : parsedJson;
+        const validated = schema.safeParse(normalized);
+
+        if (validated.success) {
+          return {
+            data: validated.data,
+            model: activeModel,
+            latencyMs: Date.now() - startedAt,
+            usage: result.response.usageMetadata ?? null,
+          };
+        }
+
+        lastError = new Error(
+          `Gemini JSON failed schema validation: ${validated.error.issues
+            .map((i) => `${i.path.join(".")}: ${i.message}`)
+            .join("; ")}`
+        );
+      } catch (err) {
+        const status = getHttpStatus(err);
+        if (status && (TRANSIENT_STATUS_CODES.has(status) || status === 404)) {
+          if (TRANSIENT_STATUS_CODES.has(status)) {
+            transientStatus = status;
+          }
+          lastError = err instanceof Error ? err : new Error(String(err));
+          console.warn(
+            `[gemini] ${activeModel} failed with status ${status}; trying fallback model if available.`
+          );
+          shouldTryFallbackModel = true;
+          break;
+        }
+        lastError =
+          err instanceof Error ? err : new Error("Failed to parse Gemini JSON");
       }
 
-      lastError = new Error(
-        `Gemini JSON failed schema validation: ${validated.error.issues
-          .map((i) => `${i.path.join(".")}: ${i.message}`)
-          .join("; ")}`
-      );
-    } catch (err) {
-      lastError =
-        err instanceof Error ? err : new Error("Failed to parse Gemini JSON");
+      prompt =
+        userPrompt +
+        "\n\nIMPORTANT: Respond with strict, valid JSON ONLY matching the exact requested schema. No markdown fences or extra commentary.";
     }
 
-    prompt =
-      userPrompt +
-      "\n\nIMPORTANT: Respond with strict, valid JSON ONLY matching the exact requested schema. No markdown fences or extra commentary.";
+    if (!shouldTryFallbackModel) {
+      break;
+    }
+  }
+
+  if (transientStatus) {
+    throw new AiServiceUnavailableError(
+      "The AI model is temporarily experiencing high demand. Please try again in a few seconds.",
+      transientStatus === 429 ? 429 : 503
+    );
   }
 
   throw lastError ?? new Error("Gemini did not return valid structured JSON");

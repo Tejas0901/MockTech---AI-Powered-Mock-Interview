@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { and, asc, eq, or } from "drizzle-orm";
-import { evaluateInterviewAnswer } from "@/lib/ai/gemini";
+import {
+  AiServiceUnavailableError,
+  evaluateInterviewAnswer,
+} from "@/lib/ai/gemini";
 import { getAuthorizedInterview } from "@/lib/auth/interview-access";
 import { getDb } from "@/lib/db";
 import { UserAnswer } from "@/lib/db/schema";
@@ -168,6 +171,12 @@ export async function POST(
     });
   } catch (error) {
     console.error("POST /api/interviews/[mockId]/answers failed:", error);
+    if (error instanceof AiServiceUnavailableError) {
+      return NextResponse.json(
+        { error: error.message },
+        { status: error.status }
+      );
+    }
     return NextResponse.json(
       { error: "Failed to evaluate and save your answer. Please try again." },
       { status: 500 }

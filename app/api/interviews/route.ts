@@ -1,7 +1,10 @@
 import { randomUUID } from "crypto";
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
-import { generateInterviewQuestions } from "@/lib/ai/gemini";
+import {
+  AiServiceUnavailableError,
+  generateInterviewQuestions,
+} from "@/lib/ai/gemini";
 import {
   getCurrentUserEmails,
   listAuthorizedInterviews,
@@ -128,6 +131,12 @@ export async function POST(request: Request) {
     );
   } catch (error) {
     console.error("POST /api/interviews failed:", error);
+    if (error instanceof AiServiceUnavailableError) {
+      return NextResponse.json(
+        { error: error.message },
+        { status: error.status }
+      );
+    }
     return NextResponse.json(
       { error: "Couldn't generate the interview. Please try again." },
       { status: 500 }
