@@ -72,16 +72,58 @@ export const submitAnswerInputSchema = z.object({
 });
 
 export const answerEvaluationSchema = z.object({
-  rating: z.coerce.number().int().min(1).max(10),
+  technicalAccuracy: z.coerce.number().int().min(1).max(10),
+  depthAndTradeoffs: z.coerce.number().int().min(1).max(10),
+  clarityAndStructure: z.coerce.number().int().min(1).max(10),
+  roleAlignment: z.coerce.number().int().min(1).max(10),
+  rating: z.coerce.number().int().min(1).max(10).optional(),
   feedback: z.string().trim().min(10).max(3000),
+  evidenceQuotes: z.array(z.string().trim().min(1).max(300)).max(4).default([]),
+  missedConcepts: z.array(z.string().trim().min(1).max(200)).max(5).default([]),
+  followUpQuestion: z.string().trim().max(500).nullable().optional(),
+  followUpReason: z.string().trim().max(300).nullable().optional(),
+});
+
+export const submitFollowUpInputSchema = z.object({
+  questionIndex: z.coerce.number().int().min(0).max(50),
+  userAns: z
+    .string()
+    .trim()
+    .min(10, "Follow-up answer must be at least 10 characters")
+    .max(10000, "Follow-up answer must be 10000 characters or fewer"),
+});
+
+export const followUpEvaluationSchema = z.object({
+  score: z.coerce.number().int().min(1).max(10),
+  feedback: z.string().trim().min(10).max(2500),
 });
 
 export type CreateInterviewInput = z.infer<typeof createInterviewInputSchema>;
 export type InterviewQuestion = z.infer<typeof interviewQuestionSchema>;
 export type SubmitAnswerInput = z.infer<typeof submitAnswerInputSchema>;
 export type AnswerEvaluation = z.infer<typeof answerEvaluationSchema>;
+export type SubmitFollowUpInput = z.infer<typeof submitFollowUpInputSchema>;
+export type FollowUpEvaluation = z.infer<typeof followUpEvaluationSchema>;
 export type CreateDocumentInput = z.infer<typeof createDocumentInputSchema>;
 export type SearchKnowledgeInput = z.infer<typeof searchKnowledgeInputSchema>;
+
+/**
+ * Deterministic weighted rubric aggregation so overall ratings stay
+ * calibrated to the 4 scored dimensions rather than arbitrary LLM numbers.
+ */
+export function computeWeightedRubricScore(rubric: {
+  technicalAccuracy: number;
+  depthAndTradeoffs: number;
+  clarityAndStructure: number;
+  roleAlignment: number;
+}): number {
+  const weighted =
+    rubric.technicalAccuracy * 0.35 +
+    rubric.depthAndTradeoffs * 0.3 +
+    rubric.clarityAndStructure * 0.2 +
+    rubric.roleAlignment * 0.15;
+  return Math.max(1, Math.min(10, Math.round(weighted)));
+}
 
 /**
  * Strip markdown code fences or surrounding prose so JSON.parse receives

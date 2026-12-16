@@ -32,6 +32,24 @@ export interface RagContextMeta {
   embeddingModel?: string;
 }
 
+export interface RubricBreakdown {
+  technicalAccuracy: number;
+  depthAndTradeoffs: number;
+  clarityAndStructure: number;
+  roleAlignment: number;
+  evidenceQuotes: string[];
+  missedConcepts: string[];
+}
+
+export interface AdaptiveFollowUp {
+  question: string;
+  reason: string;
+  userAns: string | null;
+  feedback: string | null;
+  score: number | null;
+  answeredAt: string | null;
+}
+
 export const MockInterview = pgTable(
   "mockInterview",
   {
@@ -74,6 +92,8 @@ export const UserAnswer = pgTable(
     score: integer("score"),
     submittedAt: timestamp("submittedAt", { withTimezone: true }).defaultNow(),
     citations: jsonb("citations").$type<RagCitation[] | null>(),
+    rubricBreakdown: jsonb("rubricBreakdown").$type<RubricBreakdown | null>(),
+    followUp: jsonb("followUp").$type<AdaptiveFollowUp | null>(),
   },
   (table) => ({
     mockIdRefIdx: index("user_answer_mock_id_idx").on(table.mockIdRef),

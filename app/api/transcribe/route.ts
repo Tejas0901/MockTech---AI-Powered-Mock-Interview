@@ -1,0 +1,58 @@
+import { NextResponse } from "next/server";
+import { auth } from "@clerk/nextjs/server";
+import { AiServiceUnavailableError } from "@/lib/ai/gemini";
+import { transcribeAudioFile } from "@/lib/ai/transcribe";
+
+export async function POST(request: Request) {
+  try {
+    const { userId } = auth();
+    if (!userId) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const contentType = request.headers.get("content-type") || "";
+    if (!contentType.includes("multipart/form-data")) {
+      return NextResponse.json(
+        { error: "Expected multipart/form-data audio upload" },
+        { status: 400 }
+      );
+    }
+
+    const formData = await request.formData();
+    const audio = formData.get("audio");
+    const contextHint = formData.get("context");
+
+    if (!(audio instanceof File)) {
+      return NextResponse.json(
+        { error: "Missing audio file" },
+        { status: 400 }
+      );
+    }
+
+    const result = await transcribeAudioFile(
+      audio,
+      typeof contextHint === "string" ? contextHint : undefined
+    );
+
+    return NextResponse.json(result);
+  } catch (error) {
+    console.error("POST /api/transcribe failed:", error);
+    if (error instanceof AiServiceUnavailableError) {
+      return NextResponse.json(
+        { error: error.message },
+        { status: error.status }
+      );
+    }
+    const message =
+      error instanceof Error ? error.message : "Audio transcription failed";
+    const isClientError =
+      message.includes("empty") ||
+      message.includes("exceeds") ||
+      message.includes("Unsupported");
+
+    return NextResponse.json(
+      { error: message },
+      { status: isClientError ? 400 : 500 }
+    );
+  }
+}
