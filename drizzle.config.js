@@ -1,8 +1,21 @@
+import nextEnv from "@next/env";
+
+const { loadEnvConfig } = nextEnv;
+loadEnvConfig(process.cwd());
+
+const databaseUrl = process.env.DATABASE_URL || process.env.DRIZZLE_DB_URL;
+
+if (!databaseUrl) {
+  throw new Error(
+    "Missing DATABASE_URL (or DRIZZLE_DB_URL) environment variable for Drizzle Kit."
+  );
+}
+
 /** @type { import("drizzle-kit").Config } */
 export default {
-    schema: "./utils/schema.js",
-    dialect: 'postgresql',
-    dbCredentials: {
-      url: 'postgresql://accounts:npg_NQsM0lfL6UHF@ep-fancy-truth-a5yhgbj9-pooler.us-east-2.aws.neon.tech/MockTech?sslmode=require',
-    }
-  }; 
+  schema: "./utils/schema.js",
+  dialect: "postgresql",
+  dbCredentials: {
+    url: databaseUrl,
+  },
+};
