@@ -208,6 +208,7 @@ function StartInterview({ params }: { params: { interviewId: string } }) {
         <RecordAnswerSection
           ref={recordSectionRef}
           interview={interviewData}
+          questionText={questions[activeQuestionIndex]?.question ?? ""}
           activeQuestionIndex={activeQuestionIndex}
           savedAnswer={answersByIndex[activeQuestionIndex]}
           onAnswerSaved={handleAnswerSaved}

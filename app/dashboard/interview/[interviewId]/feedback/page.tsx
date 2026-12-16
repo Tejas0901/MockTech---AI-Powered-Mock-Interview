@@ -4,12 +4,15 @@ import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
+  BarChart3,
   BookOpen,
   CheckCircle2,
   ChevronsUpDown,
   FileSearch,
   Home,
+  MessageSquarePlus,
   MessageSquareText,
+  Quote,
   Star,
   Trophy,
   User,
@@ -25,6 +28,24 @@ import {
   type FeedbackItem,
   type FeedbackSummary,
 } from "@/lib/api/interviews";
+
+function RubricMetricBar({ label, score }: { label: string; score: number }) {
+  const pct = Math.min(100, Math.max(0, score * 10));
+  return (
+    <div>
+      <div className="mb-1 flex items-center justify-between text-xs">
+        <span className="font-medium text-gray-600">{label}</span>
+        <span className="font-bold text-gray-900">{score}/10</span>
+      </div>
+      <div className="h-2 w-full overflow-hidden rounded-full bg-gray-100">
+        <div
+          className="gradient-brand h-full rounded-full transition-all duration-500"
+          style={{ width: `${pct}%` }}
+        />
+      </div>
+    </div>
+  );
+}
 
 function Feedback({ params }: { params: { interviewId: string } }) {
   const [feedbackList, setFeedbackList] = useState<FeedbackItem[]>([]);
@@ -137,7 +158,11 @@ function Feedback({ params }: { params: { interviewId: string } }) {
               {jobPosition ? `${jobPosition} — ` : ""}
               Here is your interview feedback ({summary.answeredCount}/
               {summary.totalQuestions || summary.answeredCount} questions
-              answered).
+              answered
+              {summary.followUpsAnswered
+                ? `, ${summary.followUpsAnswered} follow-up(s)`
+                : ""}
+              ).
             </p>
             <div className="mt-6 inline-flex items-center gap-3 rounded-2xl bg-white/15 px-5 py-3 backdrop-blur">
               <Star className="h-6 w-6 fill-yellow-300 text-yellow-300" />
@@ -149,9 +174,36 @@ function Feedback({ params }: { params: { interviewId: string } }) {
             </div>
           </div>
 
+          {/* Competency Rubric Scorecard */}
+          {summary.rubricAverages && (
+            <div className="animate-fade-up delay-100 mt-6 rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
+              <h3 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-brand-600">
+                <BarChart3 className="h-4 w-4" /> Competency Rubric Breakdown
+              </h3>
+              <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <RubricMetricBar
+                  label="Technical Accuracy (35%)"
+                  score={summary.rubricAverages.technicalAccuracy}
+                />
+                <RubricMetricBar
+                  label="Depth & Trade-offs (30%)"
+                  score={summary.rubricAverages.depthAndTradeoffs}
+                />
+                <RubricMetricBar
+                  label="Clarity & Structure (20%)"
+                  score={summary.rubricAverages.clarityAndStructure}
+                />
+                <RubricMetricBar
+                  label="Role Alignment (15%)"
+                  score={summary.rubricAverages.roleAlignment}
+                />
+              </div>
+            </div>
+          )}
+
           <p className="animate-fade-up delay-100 mt-6 text-sm text-gray-500">
-            Find below each interview question with the reference answer, your
-            answer, and feedback for improvement.
+            Find below each interview question with rubric scoring, evidence
+            quotes, follow-up probes, reference answers, and RAG citations.
           </p>
 
           <div className="mt-4 space-y-3">
@@ -170,15 +222,79 @@ function Feedback({ params }: { params: { interviewId: string } }) {
                     </span>
                     {item.question}
                   </span>
-                  <ChevronsUpDown className="h-5 w-5 shrink-0 text-gray-400 transition-transform group-data-[state=open]:rotate-180" />
+                  <div className="flex shrink-0 items-center gap-2">
+                    <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-bold text-amber-700">
+                      {item.score ?? item.rating ?? "—"}/10
+                    </span>
+                    <ChevronsUpDown className="h-5 w-5 text-gray-400 transition-transform group-data-[state=open]:rotate-180" />
+                  </div>
                 </CollapsibleTrigger>
                 <CollapsibleContent>
-                  <div className="mt-2 flex flex-col gap-2 pl-2">
-                    <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
-                      <Star className="h-4 w-4 shrink-0 fill-amber-400 text-amber-400" />
-                      <strong>Rating:</strong>{" "}
-                      {item.score ?? item.rating ?? "—"}/10
-                    </div>
+                  <div className="mt-2 flex flex-col gap-2.5 pl-2">
+                    {item.rubricBreakdown && (
+                      <div className="rounded-xl border border-gray-100 bg-white p-3.5">
+                        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                          <RubricMetricBar
+                            label="Accuracy"
+                            score={item.rubricBreakdown.technicalAccuracy}
+                          />
+                          <RubricMetricBar
+                            label="Depth"
+                            score={item.rubricBreakdown.depthAndTradeoffs}
+                          />
+                          <RubricMetricBar
+                            label="Clarity"
+                            score={item.rubricBreakdown.clarityAndStructure}
+                          />
+                          <RubricMetricBar
+                            label="Role Fit"
+                            score={item.rubricBreakdown.roleAlignment}
+                          />
+                        </div>
+
+                        {item.rubricBreakdown.evidenceQuotes.length > 0 && (
+                          <div className="mt-3 border-t border-gray-100 pt-2.5">
+                            <span className="flex items-center gap-1 text-xs font-semibold text-gray-600">
+                              <Quote className="h-3.5 w-3.5 text-brand-500" />
+                              Evidence Quotes
+                            </span>
+                            <div className="mt-1.5 flex flex-wrap gap-1.5">
+                              {item.rubricBreakdown.evidenceQuotes.map(
+                                (quote, qIdx) => (
+                                  <span
+                                    key={qIdx}
+                                    className="rounded-lg bg-secondary px-2.5 py-1 text-xs italic text-gray-700"
+                                  >
+                                    &ldquo;{quote}&rdquo;
+                                  </span>
+                                )
+                              )}
+                            </div>
+                          </div>
+                        )}
+
+                        {item.rubricBreakdown.missedConcepts.length > 0 && (
+                          <div className="mt-2.5">
+                            <span className="text-xs font-semibold text-gray-600">
+                              Concepts to Strengthen:
+                            </span>
+                            <div className="mt-1 flex flex-wrap gap-1.5">
+                              {item.rubricBreakdown.missedConcepts.map(
+                                (concept, cIdx) => (
+                                  <span
+                                    key={cIdx}
+                                    className="rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-800"
+                                  >
+                                    {concept}
+                                  </span>
+                                )
+                              )}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
                     <div className="rounded-xl border border-red-100 bg-red-50 p-3 text-sm text-red-900">
                       <span className="flex items-center gap-1.5 font-semibold">
                         <User className="h-4 w-4" /> Your Answer
@@ -197,6 +313,44 @@ function Feedback({ params }: { params: { interviewId: string } }) {
                       </span>
                       <p className="mt-1">{item.feedback}</p>
                     </div>
+
+                    {item.followUp?.question && (
+                      <div className="rounded-xl border border-violet-200 bg-violet-50/70 p-3.5 text-xs text-violet-950">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="flex items-center gap-1.5 font-semibold text-violet-800">
+                            <MessageSquarePlus className="h-4 w-4" />
+                            Follow-Up Probe
+                          </span>
+                          {item.followUp.score !== null && (
+                            <span className="rounded-full bg-violet-100 px-2 py-0.5 font-bold text-violet-800">
+                              {item.followUp.score}/10
+                            </span>
+                          )}
+                        </div>
+                        <p className="mt-1.5 font-medium">
+                          {item.followUp.question}
+                        </p>
+                        {item.followUp.userAns ? (
+                          <>
+                            <p className="mt-2 rounded-lg bg-white/80 p-2 text-gray-700">
+                              <strong>Your Follow-Up:</strong>{" "}
+                              {item.followUp.userAns}
+                            </p>
+                            {item.followUp.feedback && (
+                              <p className="mt-1.5 text-violet-800">
+                                <strong>Follow-Up Feedback:</strong>{" "}
+                                {item.followUp.feedback}
+                              </p>
+                            )}
+                          </>
+                        ) : (
+                          <p className="mt-1.5 italic text-violet-600">
+                            Follow-up probe was not answered during the session.
+                          </p>
+                        )}
+                      </div>
+                    )}
+
                     {item.citations && item.citations.length > 0 && (
                       <div className="rounded-xl border border-gray-200 bg-gray-50/80 p-3 text-xs text-gray-700">
                         <span className="flex items-center gap-1.5 font-semibold text-gray-800">

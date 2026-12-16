@@ -37,6 +37,8 @@ export async function GET(
           score: UserAnswer.score,
           feedback: UserAnswer.feedback,
           citations: UserAnswer.citations,
+          rubricBreakdown: UserAnswer.rubricBreakdown,
+          followUp: UserAnswer.followUp,
           submittedAt: UserAnswer.submittedAt,
         })
         .from(UserAnswer)

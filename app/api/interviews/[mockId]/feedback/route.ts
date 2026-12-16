@@ -30,6 +30,8 @@ export async function GET(
         rating: UserAnswer.rating,
         score: UserAnswer.score,
         citations: UserAnswer.citations,
+        rubricBreakdown: UserAnswer.rubricBreakdown,
+        followUp: UserAnswer.followUp,
         createdAt: UserAnswer.createdAt,
         submittedAt: UserAnswer.submittedAt,
       })
@@ -55,6 +57,36 @@ export async function GET(
           )
         : 0;
 
+    const rubricItems = feedbackList
+      .map((item) => item.rubricBreakdown)
+      .filter((r): r is NonNullable<typeof r> => Boolean(r));
+
+    const avgDim = (
+      selector: (r: NonNullable<(typeof rubricItems)[number]>) => number
+    ) =>
+      rubricItems.length > 0
+        ? Number(
+            (
+              rubricItems.reduce((sum, r) => sum + selector(r), 0) /
+              rubricItems.length
+            ).toFixed(1)
+          )
+        : null;
+
+    const rubricAverages =
+      rubricItems.length > 0
+        ? {
+            technicalAccuracy: avgDim((r) => r.technicalAccuracy)!,
+            depthAndTradeoffs: avgDim((r) => r.depthAndTradeoffs)!,
+            clarityAndStructure: avgDim((r) => r.clarityAndStructure)!,
+            roleAlignment: avgDim((r) => r.roleAlignment)!,
+          }
+        : null;
+
+    const followUpsAnswered = feedbackList.filter(
+      (item) => Boolean(item.followUp?.userAns)
+    ).length;
+
     return NextResponse.json({
       interview: {
         mockId: access.interview.mockId,
@@ -67,6 +99,8 @@ export async function GET(
         averageRating,
         answeredCount: feedbackList.length,
         totalQuestions,
+        rubricAverages,
+        followUpsAnswered,
       },
     });
   } catch (error) {

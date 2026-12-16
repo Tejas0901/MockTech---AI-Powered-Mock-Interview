@@ -48,6 +48,31 @@ export interface HybridSearchResultItem {
   matchedBy: "hybrid" | "vector" | "keyword";
 }
 
+export interface RubricBreakdownItem {
+  technicalAccuracy: number;
+  depthAndTradeoffs: number;
+  clarityAndStructure: number;
+  roleAlignment: number;
+  evidenceQuotes: string[];
+  missedConcepts: string[];
+}
+
+export interface AdaptiveFollowUpItem {
+  question: string;
+  reason: string;
+  userAns: string | null;
+  feedback: string | null;
+  score: number | null;
+  answeredAt: string | null;
+}
+
+export interface RubricAverages {
+  technicalAccuracy: number;
+  depthAndTradeoffs: number;
+  clarityAndStructure: number;
+  roleAlignment: number;
+}
+
 export interface InterviewSummary {
   id: number;
   mockId: string;
@@ -76,6 +101,8 @@ export interface SavedAnswerItem {
   rating: string | null;
   score: number | null;
   citations?: RagCitationItem[] | null;
+  rubricBreakdown?: RubricBreakdownItem | null;
+  followUp?: AdaptiveFollowUpItem | null;
   submittedAt: string | Date | null;
 }
 
@@ -88,6 +115,8 @@ export interface FeedbackSummary {
   averageRating: number;
   answeredCount: number;
   totalQuestions: number;
+  rubricAverages?: RubricAverages | null;
+  followUpsAnswered?: number;
 }
 
 export class ApiRequestError extends Error {
@@ -181,6 +210,128 @@ export function submitInterviewAnswer(
     {
       method: "POST",
       body: JSON.stringify(payload),
+    }
+  );
+}
+
+export async function submitInterviewAnswerStream(
+  mockId: string,
+  payload: { questionIndex: number; userAns: string },
+  onStage?: (info: { stage: string; message: string }) => void
+): Promise<{ answer: SavedAnswerItem }> {
+  const response = await fetch(
+    `/api/interviews/${encodeURIComponent(mockId)}/answers/stream`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }
+  );
+
+  if (!response.ok || !response.body) {
+    let message = `Request failed with status ${response.status}`;
+    try {
+      const errJson = (await response.json()) as { error?: string };
+      if (errJson.error) message = errJson.error;
+    } catch {
+      // ignore non-JSON body
+    }
+    throw new ApiRequestError(message, response.status);
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let finalResult: { answer: SavedAnswerItem } | null = null;
+
+  const processEventBlock = (block: string) => {
+    const lines = block.split("\n");
+    let eventName = "message";
+    const dataLines: string[] = [];
+
+    for (const line of lines) {
+      if (line.startsWith("event:")) {
+        eventName = line.slice(6).trim();
+      } else if (line.startsWith("data:")) {
+        dataLines.push(line.slice(5).trim());
+      }
+    }
+
+    if (dataLines.length === 0) return;
+    const data = JSON.parse(dataLines.join("\n"));
+
+    if (eventName === "stage") {
+      onStage?.(data as { stage: string; message: string });
+    } else if (eventName === "complete") {
+      finalResult = data as { answer: SavedAnswerItem };
+    } else if (eventName === "error") {
+      const errData = data as { error?: string; status?: number };
+      throw new ApiRequestError(
+        errData.error || "Evaluation failed",
+        errData.status ?? 500
+      );
+    }
+  };
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+
+    let boundary = buffer.indexOf("\n\n");
+    while (boundary !== -1) {
+      const block = buffer.slice(0, boundary).trim();
+      buffer = buffer.slice(boundary + 2);
+      if (block) processEventBlock(block);
+      boundary = buffer.indexOf("\n\n");
+    }
+  }
+
+  if (buffer.trim()) {
+    processEventBlock(buffer.trim());
+  }
+
+  if (!finalResult) {
+    throw new ApiRequestError("Evaluation stream ended unexpectedly", 500);
+  }
+
+  return finalResult;
+}
+
+export function submitFollowUpAnswer(
+  mockId: string,
+  payload: { questionIndex: number; userAns: string }
+) {
+  return apiFetchJson<{ answer: SavedAnswerItem }>(
+    `/api/interviews/${encodeURIComponent(mockId)}/follow-up`,
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }
+  );
+}
+
+export function transcribeAudio(audioBlob: Blob, context?: string) {
+  const formData = new FormData();
+  const ext = audioBlob.type.includes("mp4")
+    ? "mp4"
+    : audioBlob.type.includes("ogg")
+      ? "ogg"
+      : "webm";
+  formData.append(
+    "audio",
+    new File([audioBlob], `answer.${ext}`, {
+      type: audioBlob.type || "audio/webm",
+    })
+  );
+  if (context) {
+    formData.append("context", context);
+  }
+  return apiFetchJson<{ transcript: string; model: string; latencyMs: number }>(
+    "/api/transcribe",
+    {
+      method: "POST",
+      body: formData,
     }
   );
 }
