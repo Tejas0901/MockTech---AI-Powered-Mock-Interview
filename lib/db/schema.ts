@@ -1,12 +1,36 @@
+import { sql } from "drizzle-orm";
 import {
+  boolean,
   index,
   integer,
+  jsonb,
   pgTable,
   serial,
   text,
   timestamp,
+  uniqueIndex,
   varchar,
+  vector,
 } from "drizzle-orm/pg-core";
+
+export type KnowledgeDocType = "resume" | "job_description" | "prep_doc";
+
+export interface RagCitation {
+  chunkId: number;
+  docId: string;
+  docTitle: string;
+  docType: KnowledgeDocType;
+  sectionTitle: string | null;
+  snippet: string;
+  score: number;
+  matchedBy: "hybrid" | "vector" | "keyword";
+}
+
+export interface RagContextMeta {
+  attachedDocIds: string[];
+  retrievedChunkCount: number;
+  embeddingModel?: string;
+}
 
 export const MockInterview = pgTable(
   "mockInterview",
@@ -24,6 +48,7 @@ export const MockInterview = pgTable(
     createdTimestamp: timestamp("createdTimestamp", {
       withTimezone: true,
     }).defaultNow(),
+    ragContextMeta: jsonb("ragContextMeta").$type<RagContextMeta | null>(),
   },
   (table) => ({
     mockIdIdx: index("mock_interview_mock_id_idx").on(table.mockId),
@@ -48,6 +73,7 @@ export const UserAnswer = pgTable(
     questionIndex: integer("questionIndex"),
     score: integer("score"),
     submittedAt: timestamp("submittedAt", { withTimezone: true }).defaultNow(),
+    citations: jsonb("citations").$type<RagCitation[] | null>(),
   },
   (table) => ({
     mockIdRefIdx: index("user_answer_mock_id_idx").on(table.mockIdRef),
@@ -58,7 +84,102 @@ export const UserAnswer = pgTable(
   })
 );
 
+export const KnowledgeDocument = pgTable(
+  "knowledge_documents",
+  {
+    id: serial("id").primaryKey(),
+    docId: varchar("docId", { length: 120 }).notNull(),
+    userId: varchar("userId", { length: 255 }),
+    isGlobal: boolean("isGlobal").notNull().default(false),
+    docType: varchar("docType", { length: 40 })
+      .$type<KnowledgeDocType>()
+      .notNull(),
+    title: varchar("title", { length: 255 }).notNull(),
+    sourceFilename: varchar("sourceFilename", { length: 255 }),
+    contentHash: varchar("contentHash", { length: 64 }).notNull(),
+    rawTextLength: integer("rawTextLength").notNull().default(0),
+    chunkCount: integer("chunkCount").notNull().default(0),
+    metadata: jsonb("metadata").$type<Record<string, unknown> | null>(),
+    createdAt: timestamp("createdAt", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => ({
+    docIdUidx: uniqueIndex("knowledge_docs_doc_id_uidx").on(table.docId),
+    userIdIdx: index("knowledge_docs_user_id_idx").on(table.userId),
+    dedupIdx: index("knowledge_docs_dedup_idx").on(
+      table.userId,
+      table.docType,
+      table.contentHash
+    ),
+  })
+);
+
+export const DocumentChunk = pgTable(
+  "document_chunks",
+  {
+    id: serial("id").primaryKey(),
+    docIdRef: varchar("docIdRef", { length: 120 })
+      .notNull()
+      .references(() => KnowledgeDocument.docId, { onDelete: "cascade" }),
+    userId: varchar("userId", { length: 255 }),
+    isGlobal: boolean("isGlobal").notNull().default(false),
+    docType: varchar("docType", { length: 40 })
+      .$type<KnowledgeDocType>()
+      .notNull(),
+    chunkIndex: integer("chunkIndex").notNull(),
+    sectionTitle: varchar("sectionTitle", { length: 255 }),
+    content: text("content").notNull(),
+    tokenEstimate: integer("tokenEstimate").notNull().default(0),
+    embedding: vector("embedding", { dimensions: 768 }).notNull(),
+    createdAt: timestamp("createdAt", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => ({
+    docChunkIdx: index("document_chunks_doc_ref_idx").on(
+      table.docIdRef,
+      table.chunkIndex
+    ),
+    userTypeIdx: index("document_chunks_user_type_idx").on(
+      table.userId,
+      table.docType
+    ),
+    embeddingHnswIdx: index("document_chunks_embedding_hnsw_idx").using(
+      "hnsw",
+      table.embedding.op("vector_cosine_ops")
+    ),
+    ftsGinIdx: index("document_chunks_fts_gin_idx").using(
+      "gin",
+      sql`to_tsvector('english', coalesce(${table.sectionTitle}, '') || ' ' || ${table.content})`
+    ),
+  })
+);
+
+export const InterviewDocument = pgTable(
+  "interview_documents",
+  {
+    id: serial("id").primaryKey(),
+    mockIdRef: varchar("mockIdRef", { length: 120 }).notNull(),
+    docIdRef: varchar("docIdRef", { length: 120 })
+      .notNull()
+      .references(() => KnowledgeDocument.docId, { onDelete: "cascade" }),
+    createdAt: timestamp("createdAt", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => ({
+    pairUidx: uniqueIndex("interview_docs_pair_uidx").on(
+      table.mockIdRef,
+      table.docIdRef
+    ),
+    mockIdx: index("interview_docs_mock_idx").on(table.mockIdRef),
+  })
+);
+
 export type MockInterviewRow = typeof MockInterview.$inferSelect;
 export type NewMockInterviewRow = typeof MockInterview.$inferInsert;
 export type UserAnswerRow = typeof UserAnswer.$inferSelect;
 export type NewUserAnswerRow = typeof UserAnswer.$inferInsert;
+export type KnowledgeDocumentRow = typeof KnowledgeDocument.$inferSelect;
+export type DocumentChunkRow = typeof DocumentChunk.$inferSelect;
