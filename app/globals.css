@@ -170,18 +170,18 @@
     );
   }
 
-  /* Entrance animations — applied with optional stagger delays */
+  /* Entrance animations — crisp and snappy */
   .animate-fade-up {
     opacity: 0;
-    animation: fade-up 0.7s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    animation: fade-up 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
   }
   .animate-fade-in {
     opacity: 0;
-    animation: fade-in 0.8s ease forwards;
+    animation: fade-in 0.35s ease forwards;
   }
   .animate-scale-in {
     opacity: 0;
-    animation: scale-in 0.5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    animation: scale-in 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
   }
   .animate-float {
     animation: float 6s ease-in-out infinite;
@@ -226,7 +226,7 @@
 @keyframes fade-up {
   from {
     opacity: 0;
-    transform: translateY(24px);
+    transform: translateY(12px);
   }
   to {
     opacity: 1;

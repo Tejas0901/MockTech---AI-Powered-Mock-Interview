@@ -18,6 +18,8 @@ import {
   Send,
   StopCircle,
   Trash2,
+  Video,
+  VideoOff,
   Volume2,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -74,6 +76,7 @@ const RecordAnswerSection = forwardRef<
     savedAnswer?.followUp?.userAns ?? ""
   );
   const [isRecording, setIsRecording] = useState(false);
+  const [cameraEnabled, setCameraEnabled] = useState(false);
   const [recordingSeconds, setRecordingSeconds] = useState(0);
   const [transcribing, setTranscribing] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -357,18 +360,45 @@ const RecordAnswerSection = forwardRef<
   return (
     <div className="animate-fade-up delay-200 flex flex-col gap-4">
       {/* Webcam frame */}
-      <div className="relative flex aspect-video w-full items-center justify-center overflow-hidden rounded-2xl border border-gray-800 bg-gray-900 shadow-lg">
-        <Image
-          src="/webcam.png"
-          width={160}
-          height={160}
-          className="absolute opacity-30"
-          alt=""
-        />
-        <Webcam
-          mirrored={true}
-          className="relative z-10 h-full w-full object-cover"
-        />
+      <div className="relative flex aspect-video w-full items-center justify-center overflow-hidden rounded-2xl border border-slate-800 bg-slate-900 shadow-sm">
+        {cameraEnabled ? (
+          <Webcam
+            mirrored={true}
+            onUserMediaError={() => {
+              setCameraEnabled(false);
+              toast.error("Could not access webcam.");
+            }}
+            className="relative z-10 h-full w-full object-cover"
+          />
+        ) : (
+          <div className="flex flex-col items-center gap-2 text-center text-slate-400">
+            <Image
+              src="/webcam.png"
+              width={64}
+              height={64}
+              className="opacity-40"
+              alt=""
+            />
+            <span className="text-xs font-medium">Camera preview off</span>
+          </div>
+        )}
+
+        <button
+          type="button"
+          onClick={() => setCameraEnabled((prev) => !prev)}
+          className="absolute right-3 top-3 z-20 inline-flex items-center gap-1.5 rounded-full bg-slate-950/75 px-3 py-1 text-[11px] font-semibold text-white backdrop-blur transition hover:bg-slate-950"
+        >
+          {cameraEnabled ? (
+            <>
+              <VideoOff className="h-3.5 w-3.5" /> Hide Cam
+            </>
+          ) : (
+            <>
+              <Video className="h-3.5 w-3.5" /> Show Cam
+            </>
+          )}
+        </button>
+
         {isRecording && (
           <div className="absolute left-3 top-3 z-20 flex items-center gap-2 rounded-full bg-red-600/90 px-3 py-1 text-xs font-semibold text-white">
             <span className="h-2 w-2 animate-pulse rounded-full bg-white" /> REC{" "}

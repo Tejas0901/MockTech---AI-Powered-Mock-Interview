@@ -156,9 +156,8 @@ function KnowledgeBasePage() {
     }
   };
 
-  const handleSearch = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const trimmed = searchQuery.trim();
+  const runSearchQuery = async (rawQuery: string) => {
+    const trimmed = rawQuery.trim();
     if (trimmed.length < 2) {
       toast.error("Enter at least 2 characters to search.");
       return;
@@ -177,6 +176,11 @@ function KnowledgeBasePage() {
     } finally {
       setSearching(false);
     }
+  };
+
+  const handleSearch = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    await runSearchQuery(searchQuery);
   };
 
   const userDocs = documents.filter((d) => !d.isGlobal);
@@ -350,6 +354,31 @@ function KnowledgeBasePage() {
                 )}
               </Button>
             </form>
+
+            <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] font-medium text-slate-400">
+                Try:
+              </span>
+              {[
+                "cache stampede",
+                "pgvector HNSW",
+                "STAR metrics",
+                "prompt injection",
+              ].map((example) => (
+                <button
+                  key={example}
+                  type="button"
+                  disabled={searching}
+                  onClick={() => {
+                    setSearchQuery(example);
+                    runSearchQuery(example);
+                  }}
+                  className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-medium text-slate-600 transition hover:border-brand-300 hover:bg-brand-50 hover:text-brand-700"
+                >
+                  {example}
+                </button>
+              ))}
+            </div>
 
             {hasSearched && !searching && (
               <div className="mt-4 space-y-3">
