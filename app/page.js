@@ -44,7 +44,7 @@ const capabilities = [
   {
     icon: ShieldCheck,
     title: "Production Guardrails",
-    desc: "Strict server-only API boundaries, Clerk user ownership isolation, sliding-window rate limiting, and XML-delimited prompt-injection defenses.",
+    desc: "Strict server-only API boundaries, salted scrypt & HMAC session isolation, sliding-window rate limiting, and XML-delimited prompt-injection defenses.",
   },
 ];
 

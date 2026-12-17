@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { auth } from "@clerk/nextjs/server";
+import { getSessionUser } from "@/lib/auth/session";
 
 export const dynamic = "force-dynamic";
 import { desc, eq, or } from "drizzle-orm";
@@ -20,10 +20,11 @@ import {
 
 export async function GET() {
   try {
-    const { userId } = auth();
-    if (!userId) {
+    const user = await getSessionUser();
+    if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+    const userId = user.id;
 
     // Seed built-in engineering prep knowledge base once if missing.
     try {
@@ -66,10 +67,11 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    const { userId } = auth();
-    if (!userId) {
+    const user = await getSessionUser();
+    if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+    const userId = user.id;
 
     const limited = enforceUserRateLimit(userId, RATE_LIMITS.ingestDocument);
     if (limited) return limited;

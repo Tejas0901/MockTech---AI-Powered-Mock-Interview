@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { useUser } from "@clerk/nextjs";
 import { AlertCircle, RefreshCw, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -13,7 +12,6 @@ import {
 import InterviewItemCard from "./InterviewItemCard";
 
 function InterviewList() {
-  const { isLoaded, user } = useUser();
   const [interviewList, setInterviewList] = useState<InterviewSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -34,12 +32,8 @@ function InterviewList() {
   }, []);
 
   useEffect(() => {
-    if (isLoaded && user) {
-      loadInterviews();
-    } else if (isLoaded && !user) {
-      setLoading(false);
-    }
-  }, [isLoaded, user, loadInterviews]);
+    loadInterviews();
+  }, [loadInterviews]);
 
   const handleDelete = async (mockId: string) => {
     try {

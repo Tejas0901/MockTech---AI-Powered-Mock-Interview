@@ -41,6 +41,16 @@ export const RATE_LIMITS = {
     limit: 60,
     windowMs: 15 * 60 * 1000, // 60 per 15 min
   },
+  authLogin: {
+    bucket: "auth:login",
+    limit: 15,
+    windowMs: 15 * 60 * 1000, // 15 per 15 min
+  },
+  authRegister: {
+    bucket: "auth:register",
+    limit: 10,
+    windowMs: 60 * 60 * 1000, // 10 per hour
+  },
 } as const satisfies Record<string, RateLimitConfig>;
 
 /**

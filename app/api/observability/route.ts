@@ -1,7 +1,7 @@
 import fs from "fs";
 import path from "path";
 import { NextResponse } from "next/server";
-import { auth } from "@clerk/nextjs/server";
+import { getSessionUser } from "@/lib/auth/session";
 import { getUserTelemetrySummary } from "@/lib/observability/telemetry";
 
 export const dynamic = "force-dynamic";
@@ -24,12 +24,12 @@ function readLatestEvalReport(): Record<string, unknown> | null {
 
 export async function GET() {
   try {
-    const { userId } = auth();
-    if (!userId) {
+    const user = await getSessionUser();
+    if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const telemetry = await getUserTelemetrySummary(userId);
+    const telemetry = await getUserTelemetrySummary(user.id);
     const latestEval = readLatestEvalReport();
 
     return NextResponse.json({ telemetry, latestEval });

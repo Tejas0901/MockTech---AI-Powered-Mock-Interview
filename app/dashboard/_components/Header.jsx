@@ -1,16 +1,18 @@
 "use client";
 
-import React from "react";
-import { UserButton } from "@clerk/nextjs";
+import React, { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   Activity,
   BookOpen,
+  ChevronDown,
   Database,
   HelpCircle,
   LayoutDashboard,
+  LogOut,
+  User as UserIcon,
 } from "lucide-react";
 
 const navItems = [
@@ -21,8 +23,67 @@ const navItems = [
   { label: "How it Works", href: "/dashboard/how", icon: HelpCircle },
 ];
 
+function getInitials(name, email) {
+  const source = (name || email || "U").trim();
+  const parts = source.split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) {
+    return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+  }
+  return source.slice(0, 2).toUpperCase();
+}
+
 function Header() {
   const path = usePathname();
+  const router = useRouter();
+  const [user, setUser] = useState(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+  const menuRef = useRef(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/auth/me")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!cancelled && data?.user) {
+          setUser(data.user);
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    const handleOutside = (event) => {
+      if (menuRef.current && !menuRef.current.contains(event.target)) {
+        setMenuOpen(false);
+      }
+    };
+    const handleEscape = (event) => {
+      if (event.key === "Escape") setMenuOpen(false);
+    };
+    document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("keydown", handleEscape);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, []);
+
+  const handleSignOut = async () => {
+    setSigningOut(true);
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+    } finally {
+      setMenuOpen(false);
+      setSigningOut(false);
+      router.push("/sign-in");
+      router.refresh();
+    }
+  };
 
   const isRouteActive = (href) => {
     if (href === "/dashboard") {
@@ -64,10 +125,50 @@ function Header() {
           })}
         </nav>
 
-        <div className="flex shrink-0 items-center gap-3">
-          <div className="rounded-full ring-2 ring-brand-100 transition-transform hover:scale-105">
-            <UserButton afterSignOutUrl="/" />
-          </div>
+        <div ref={menuRef} className="relative flex shrink-0 items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setMenuOpen((prev) => !prev)}
+            aria-expanded={menuOpen}
+            aria-haspopup="menu"
+            className="flex items-center gap-2 rounded-full border border-slate-200/80 bg-white py-1 pl-1.5 pr-2.5 text-left shadow-sm transition-all hover:border-brand-300 hover:bg-slate-50"
+          >
+            <span className="gradient-brand flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold text-white">
+              {user ? getInitials(user.name, user.email) : <UserIcon className="h-4 w-4" />}
+            </span>
+            <span className="hidden max-w-[130px] truncate text-xs font-semibold text-slate-700 sm:block">
+              {user?.name || "Account"}
+            </span>
+            <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
+          </button>
+
+          {menuOpen && (
+            <div
+              role="menu"
+              className="absolute right-0 top-12 z-50 w-64 rounded-2xl border border-slate-200/90 bg-white p-2 shadow-xl"
+            >
+              <div className="border-b border-slate-100 px-3 py-2.5">
+                <p className="truncate text-sm font-semibold text-slate-900">
+                  {user?.name || "Authenticated User"}
+                </p>
+                {user?.email && (
+                  <p className="truncate text-xs text-slate-500">
+                    {user.email}
+                  </p>
+                )}
+              </div>
+              <button
+                type="button"
+                role="menuitem"
+                disabled={signingOut}
+                onClick={handleSignOut}
+                className="mt-1 flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm font-medium text-rose-600 transition-colors hover:bg-rose-50 disabled:opacity-60"
+              >
+                <LogOut className="h-4 w-4" />
+                {signingOut ? "Signing out..." : "Sign out"}
+              </button>
+            </div>
+          )}
         </div>
       </div>
 

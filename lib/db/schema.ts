@@ -204,6 +204,43 @@ export type AiOperationType =
   | "ingest_document"
   | "hybrid_search";
 
+export const AppUser = pgTable(
+  "users",
+  {
+    id: varchar("id", { length: 120 }).primaryKey(),
+    name: varchar("name", { length: 120 }).notNull(),
+    email: varchar("email", { length: 255 }).notNull().unique(),
+    passwordHash: text("passwordHash").notNull(),
+    createdAt: timestamp("createdAt", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updatedAt", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => ({
+    emailIdx: index("users_email_idx").on(table.email),
+  })
+);
+
+export const UserSession = pgTable(
+  "user_sessions",
+  {
+    id: varchar("id", { length: 120 }).primaryKey(),
+    userId: varchar("userId", { length: 120 })
+      .notNull()
+      .references(() => AppUser.id, { onDelete: "cascade" }),
+    expiresAt: timestamp("expiresAt", { withTimezone: true }).notNull(),
+    createdAt: timestamp("createdAt", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => ({
+    userIdIdx: index("user_sessions_user_id_idx").on(table.userId),
+    expiresAtIdx: index("user_sessions_expires_at_idx").on(table.expiresAt),
+  })
+);
+
 export const AiTelemetryLog = pgTable(
   "ai_telemetry_logs",
   {
@@ -248,3 +285,7 @@ export type NewUserAnswerRow = typeof UserAnswer.$inferInsert;
 export type KnowledgeDocumentRow = typeof KnowledgeDocument.$inferSelect;
 export type DocumentChunkRow = typeof DocumentChunk.$inferSelect;
 export type AiTelemetryLogRow = typeof AiTelemetryLog.$inferSelect;
+export type AppUserRow = typeof AppUser.$inferSelect;
+export type NewAppUserRow = typeof AppUser.$inferInsert;
+export type UserSessionRow = typeof UserSession.$inferSelect;
+export type NewUserSessionRow = typeof UserSession.$inferInsert;

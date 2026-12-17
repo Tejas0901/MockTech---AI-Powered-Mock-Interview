@@ -1,15 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const authMock = vi.fn();
-const currentUserMock = vi.fn();
+const getSessionUserMock = vi.fn();
 
 const mockSelectLimit = vi.fn();
-const mockUpdateWhere = vi.fn();
 const mockSelectOrderBy = vi.fn();
 
-vi.mock("@clerk/nextjs/server", () => ({
-  auth: () => authMock(),
-  currentUser: () => currentUserMock(),
+vi.mock("@/lib/auth/session", () => ({
+  getSessionUser: () => getSessionUserMock(),
 }));
 
 vi.mock("@/lib/db", () => ({
@@ -25,24 +22,19 @@ vi.mock("@/lib/db", () => ({
         }),
       }),
     }),
-    update: () => ({
-      set: () => ({
-        where: mockUpdateWhere,
-      }),
-    }),
   }),
 }));
 
 import { getAuthorizedInterview } from "@/lib/auth/interview-access";
 import { GET as getInterviewById } from "@/app/api/interviews/[mockId]/route";
 
-describe("interview ownership and API authorization", () => {
+describe("interview ownership and manual session authorization", () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
   it("returns 401 when user is unauthenticated", async () => {
-    authMock.mockReturnValue({ userId: null });
+    getSessionUserMock.mockResolvedValue(null);
 
     const res = await getAuthorizedInterview("mock-123");
     expect(res).toEqual({ ok: false, status: 401, error: "Unauthorized" });
@@ -54,7 +46,12 @@ describe("interview ownership and API authorization", () => {
   });
 
   it("returns 404 when interview does not exist", async () => {
-    authMock.mockReturnValue({ userId: "user_1" });
+    getSessionUserMock.mockResolvedValue({
+      id: "user-1",
+      name: "Tejas",
+      email: "tejas@example.com",
+      sessionId: "sess-1",
+    });
     mockSelectLimit.mockResolvedValueOnce([]);
 
     const res = await getAuthorizedInterview("missing-id");
@@ -66,12 +63,17 @@ describe("interview ownership and API authorization", () => {
   });
 
   it("returns 403 when another user tries to access someone else's interview", async () => {
-    authMock.mockReturnValue({ userId: "user_intruder" });
+    getSessionUserMock.mockResolvedValue({
+      id: "user-intruder",
+      name: "Intruder",
+      email: "intruder@example.com",
+      sessionId: "sess-2",
+    });
     mockSelectLimit.mockResolvedValueOnce([
       {
         id: 10,
         mockId: "mock-owned",
-        userId: "user_owner",
+        userId: "user-owner",
         createdBy: "owner@example.com",
         jsonMockResp: "[]",
       },
@@ -82,12 +84,17 @@ describe("interview ownership and API authorization", () => {
   });
 
   it("allows owner access and omits reference answers from GET /api/interviews/[mockId]", async () => {
-    authMock.mockReturnValue({ userId: "user_owner" });
+    getSessionUserMock.mockResolvedValue({
+      id: "user-owner",
+      name: "Owner",
+      email: "owner@example.com",
+      sessionId: "sess-3",
+    });
     mockSelectLimit.mockResolvedValueOnce([
       {
         id: 11,
         mockId: "mock-owned",
-        userId: "user_owner",
+        userId: "user-owner",
         createdBy: "owner@example.com",
         jobPosition: "AI Engineer",
         jobDesc: "RAG, TypeScript",
@@ -116,30 +123,5 @@ describe("interview ownership and API authorization", () => {
     expect(body.questions).toHaveLength(1);
     expect(body.questions[0].question).toBe("Explain RRF.");
     expect(body.questions[0].answer).toBeUndefined();
-  });
-
-  it("backfills userId for legacy email-owned rows on verified match", async () => {
-    authMock.mockReturnValue({ userId: "user_legacy_1" });
-    mockSelectLimit.mockResolvedValueOnce([
-      {
-        id: 5,
-        mockId: "legacy-mock",
-        userId: null,
-        createdBy: "legacy@example.com",
-        jsonMockResp: "[]",
-      },
-    ]);
-    currentUserMock.mockResolvedValueOnce({
-      emailAddresses: [{ emailAddress: "Legacy@Example.com" }],
-      primaryEmailAddress: { emailAddress: "Legacy@Example.com" },
-    });
-    mockUpdateWhere.mockResolvedValueOnce(undefined);
-
-    const res = await getAuthorizedInterview("legacy-mock");
-    expect(res.ok).toBe(true);
-    if (res.ok) {
-      expect(res.interview.userId).toBe("user_legacy_1");
-    }
-    expect(mockUpdateWhere).toHaveBeenCalledTimes(1);
   });
 });

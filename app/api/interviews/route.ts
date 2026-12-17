@@ -1,16 +1,13 @@
 import { randomUUID } from "crypto";
 import { NextResponse } from "next/server";
-import { auth } from "@clerk/nextjs/server";
 
 export const dynamic = "force-dynamic";
 import {
   AiServiceUnavailableError,
   generateInterviewQuestions,
 } from "@/lib/ai/gemini";
-import {
-  getCurrentUserEmails,
-  listAuthorizedInterviews,
-} from "@/lib/auth/interview-access";
+import { listAuthorizedInterviews } from "@/lib/auth/interview-access";
+import { getSessionUser } from "@/lib/auth/session";
 import { getDb } from "@/lib/db";
 import { InterviewDocument, MockInterview } from "@/lib/db/schema";
 import { getServerEnv } from "@/lib/env";
@@ -31,12 +28,12 @@ import {
 
 export async function GET() {
   try {
-    const { userId } = auth();
-    if (!userId) {
+    const user = await getSessionUser();
+    if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const rows = await listAuthorizedInterviews(userId);
+    const rows = await listAuthorizedInterviews(user.id);
     const interviews = rows.map((row) => ({
       id: row.id,
       mockId: row.mockId,
@@ -62,10 +59,11 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    const { userId } = auth();
-    if (!userId) {
+    const user = await getSessionUser();
+    if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+    const userId = user.id;
 
     const limited = enforceUserRateLimit(userId, RATE_LIMITS.createInterview);
     if (limited) return limited;
@@ -92,8 +90,7 @@ export async function POST(request: Request) {
     }
 
     const env = getServerEnv();
-    const { primaryEmail } = await getCurrentUserEmails();
-    const createdBy = primaryEmail ?? userId;
+    const createdBy = user.email || userId;
     const questionCount =
       parsed.data.questionCount ?? env.interviewQuestionCount;
 

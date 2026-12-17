@@ -22,6 +22,13 @@ const sql = neon(databaseUrl);
 async function prepareDatabase() {
   await sql("CREATE EXTENSION IF NOT EXISTS vector");
 
+  if (process.argv.includes("--pre-push")) {
+    // Work around drizzle-kit v0.22.8 array-literal parsing crash on GIN
+    // expression indexes containing commas (`to_tsvector('english', ...)`).
+    // `drizzle-kit push` immediately recreates this index from lib/db/schema.ts.
+    await sql("DROP INDEX IF EXISTS public.document_chunks_fts_gin_idx");
+  }
+
   await sql(`
     DO $$
     BEGIN

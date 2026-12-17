@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { auth } from "@clerk/nextjs/server";
+import { getSessionUser } from "@/lib/auth/session";
 import { recordAiTelemetry } from "@/lib/observability/telemetry";
 import { retrieveHybridContext } from "@/lib/rag/retriever";
 import { enforceUserRateLimit } from "@/lib/security/http-rate-limit";
@@ -8,10 +8,11 @@ import { searchKnowledgeInputSchema } from "@/lib/validations/interview";
 
 export async function POST(request: Request) {
   try {
-    const { userId } = auth();
-    if (!userId) {
+    const user = await getSessionUser();
+    if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+    const userId = user.id;
 
     const limited = enforceUserRateLimit(userId, RATE_LIMITS.searchKnowledge);
     if (limited) return limited;

@@ -1,17 +1,18 @@
 import { NextResponse } from "next/server";
-import { auth } from "@clerk/nextjs/server";
 import { AiServiceUnavailableError } from "@/lib/ai/gemini";
 import { transcribeAudioFile } from "@/lib/ai/transcribe";
+import { getSessionUser } from "@/lib/auth/session";
 import { recordAiTelemetry } from "@/lib/observability/telemetry";
 import { enforceUserRateLimit } from "@/lib/security/http-rate-limit";
 import { RATE_LIMITS } from "@/lib/security/rate-limit";
 
 export async function POST(request: Request) {
   try {
-    const { userId } = auth();
-    if (!userId) {
+    const user = await getSessionUser();
+    if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+    const userId = user.id;
 
     const limited = enforceUserRateLimit(userId, RATE_LIMITS.transcribeAudio);
     if (limited) return limited;

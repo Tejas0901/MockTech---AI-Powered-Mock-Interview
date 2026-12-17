@@ -38,6 +38,5 @@ jobs:
       - name: Production Next.js build
         env:
           NODE_ENV: production
-          NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: pk_test_Y2ktcGxhY2Vob2xkZXIuY2xlcmsuYWNjb3VudHMuZGV2JA
-          CLERK_SECRET_KEY: sk_test_ci_placeholder
+          AUTH_SECRET: ci_placeholder_session_secret_value_for_build
         run: npm run build

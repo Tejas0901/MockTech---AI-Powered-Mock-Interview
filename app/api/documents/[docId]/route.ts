@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { auth } from "@clerk/nextjs/server";
 import { eq } from "drizzle-orm";
+import { getSessionUser } from "@/lib/auth/session";
 import { getDb } from "@/lib/db";
 import { KnowledgeDocument } from "@/lib/db/schema";
 
@@ -9,10 +9,11 @@ export async function DELETE(
   context: { params: { docId: string } }
 ) {
   try {
-    const { userId } = auth();
-    if (!userId) {
+    const user = await getSessionUser();
+    if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+    const userId = user.id;
 
     const db = getDb();
     const rows = await db
