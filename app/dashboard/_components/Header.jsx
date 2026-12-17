@@ -52,6 +52,29 @@ function Header() {
           <UserButton afterSignOutUrl="/" />
         </div>
       </div>
+
+      {/* Mobile navigation strip */}
+      <nav
+        aria-label="Mobile navigation"
+        className="flex gap-1 overflow-x-auto border-t border-gray-100 px-4 py-2 md:hidden"
+      >
+        {navItems.map((item) => {
+          const active = path === item.href
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+                active
+                  ? 'gradient-brand text-white'
+                  : 'bg-secondary text-gray-600 hover:text-brand-600'
+              }`}
+            >
+              {item.label}
+            </Link>
+          )
+        })}
+      </nav>
     </header>
   )
 }

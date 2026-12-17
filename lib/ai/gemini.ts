@@ -54,6 +54,18 @@ function getHttpStatus(error: unknown): number | undefined {
     const status = (error as { status?: unknown }).status;
     return typeof status === "number" ? status : undefined;
   }
+  if (error instanceof TypeError && /fetch failed/i.test(error.message)) {
+    return 503;
+  }
+  if (
+    error instanceof Error &&
+    (error.name === "AbortError" ||
+      /ECONNRESET|ETIMEDOUT|UND_ERR_CONNECT_TIMEOUT|timeout|aborted|network/i.test(
+        error.message
+      ))
+  ) {
+    return 503;
+  }
   return undefined;
 }
 
@@ -151,19 +163,22 @@ export async function generateStructuredJson<T>({
   for (let idx = 0; idx < candidateModels.length; idx++) {
     const activeModel = candidateModels[idx];
     const isLastModel = idx === candidateModels.length - 1;
-    const model = genAI.getGenerativeModel({
-      model: activeModel,
-      systemInstruction,
-      safetySettings,
-      generationConfig: {
-        temperature,
-        topP: 0.95,
-        topK: 40,
-        maxOutputTokens: 8192,
-        responseMimeType: "application/json",
-        ...(responseSchema ? { responseSchema } : {}),
+    const model = genAI.getGenerativeModel(
+      {
+        model: activeModel,
+        systemInstruction,
+        safetySettings,
+        generationConfig: {
+          temperature,
+          topP: 0.95,
+          topK: 40,
+          maxOutputTokens: 8192,
+          responseMimeType: "application/json",
+          ...(responseSchema ? { responseSchema } : {}),
+        },
       },
-    });
+      { timeout: 25_000 }
+    );
 
     let prompt = userPrompt;
     let shouldTryFallbackModel = false;
@@ -292,16 +307,19 @@ export async function generateTextWithFallback(params: {
   for (let idx = 0; idx < candidateModels.length; idx++) {
     const activeModel = candidateModels[idx];
     const isLastModel = idx === candidateModels.length - 1;
-    const model = genAI.getGenerativeModel({
-      model: activeModel,
-      systemInstruction: params.systemInstruction,
-      safetySettings,
-      generationConfig: {
-        temperature: params.temperature ?? 0.2,
-        topP: 0.95,
-        maxOutputTokens: 4096,
+    const model = genAI.getGenerativeModel(
+      {
+        model: activeModel,
+        systemInstruction: params.systemInstruction,
+        safetySettings,
+        generationConfig: {
+          temperature: params.temperature ?? 0.2,
+          topP: 0.95,
+          maxOutputTokens: 4096,
+        },
       },
-    });
+      { timeout: 25_000 }
+    );
 
     try {
       const result = await generateContentWithRetry(

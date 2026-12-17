@@ -108,7 +108,7 @@ export const KnowledgeDocument = pgTable(
   "knowledge_documents",
   {
     id: serial("id").primaryKey(),
-    docId: varchar("docId", { length: 120 }).notNull(),
+    docId: varchar("docId", { length: 120 }).notNull().unique(),
     userId: varchar("userId", { length: 255 }),
     isGlobal: boolean("isGlobal").notNull().default(false),
     docType: varchar("docType", { length: 40 })
@@ -125,7 +125,6 @@ export const KnowledgeDocument = pgTable(
       .notNull(),
   },
   (table) => ({
-    docIdUidx: uniqueIndex("knowledge_docs_doc_id_uidx").on(table.docId),
     userIdIdx: index("knowledge_docs_user_id_idx").on(table.userId),
     dedupIdx: index("knowledge_docs_dedup_idx").on(
       table.userId,

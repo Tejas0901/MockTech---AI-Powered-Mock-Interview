@@ -8,6 +8,7 @@ import {
   BookOpen,
   CheckCircle2,
   ChevronsUpDown,
+  Download,
   FileSearch,
   Home,
   MessageSquarePlus,
@@ -45,6 +46,60 @@ function RubricMetricBar({ label, score }: { label: string; score: number }) {
       </div>
     </div>
   );
+}
+
+function buildMarkdownReport(params: {
+  jobPosition: string;
+  summary: FeedbackSummary;
+  feedbackList: FeedbackItem[];
+}): string {
+  const lines: string[] = [
+    `# MockTech Interview Scorecard${params.jobPosition ? ` — ${params.jobPosition}` : ""}`,
+    "",
+    `- **Overall Rating:** ${params.summary.averageRating}/10`,
+    `- **Answered:** ${params.summary.answeredCount}/${params.summary.totalQuestions || params.summary.answeredCount}`,
+  ];
+
+  if (params.summary.rubricAverages) {
+    lines.push(
+      `- **Rubric Averages:** Accuracy ${params.summary.rubricAverages.technicalAccuracy}/10 | Depth & Trade-offs ${params.summary.rubricAverages.depthAndTradeoffs}/10 | Clarity ${params.summary.rubricAverages.clarityAndStructure}/10 | Role Alignment ${params.summary.rubricAverages.roleAlignment}/10`
+    );
+  }
+
+  lines.push("");
+
+  params.feedbackList.forEach((item, index) => {
+    const num =
+      typeof item.questionIndex === "number" ? item.questionIndex + 1 : index + 1;
+    lines.push(`## Q${num}. ${item.question}`);
+    lines.push(`**Score:** ${item.score ?? item.rating ?? "—"}/10`);
+    lines.push("");
+    lines.push(`**Your Answer:** ${item.userAns ?? "—"}`);
+    lines.push("");
+    lines.push(`**Feedback:** ${item.feedback ?? "—"}`);
+    if (item.followUp?.question) {
+      lines.push("");
+      lines.push(`**Follow-Up Probe:** ${item.followUp.question}`);
+      if (item.followUp.userAns) {
+        lines.push(
+          `**Follow-Up Answer (${item.followUp.score ?? "—"}/10):** ${item.followUp.userAns}`
+        );
+      }
+    }
+    if (item.citations && item.citations.length > 0) {
+      lines.push("");
+      lines.push(
+        `**Grounded Sources:** ${item.citations
+          .map((c) => `${c.docTitle}${c.sectionTitle ? ` (${c.sectionTitle})` : ""}`)
+          .join(", ")}`
+      );
+    }
+    lines.push("");
+    lines.push("---");
+    lines.push("");
+  });
+
+  return lines.join("\n");
 }
 
 function Feedback({ params }: { params: { interviewId: string } }) {
@@ -90,6 +145,27 @@ function Feedback({ params }: { params: { interviewId: string } }) {
       cancelled = true;
     };
   }, [params.interviewId]);
+
+  const handleExportReport = () => {
+    const markdown = buildMarkdownReport({
+      jobPosition,
+      summary,
+      feedbackList,
+    });
+    const blob = new Blob([markdown], { type: "text/markdown;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    const slug = (jobPosition || "interview")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "");
+    link.download = `mocktech-${slug}-scorecard.md`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  };
 
   if (loading) {
     return (
@@ -388,9 +464,12 @@ function Feedback({ params }: { params: { interviewId: string } }) {
             ))}
           </div>
 
-          <div className="mt-8">
+          <div className="mt-8 flex flex-wrap gap-3">
             <Button size="lg" onClick={() => router.replace("/dashboard")}>
               <Home className="h-5 w-5" /> Go Home
+            </Button>
+            <Button size="lg" variant="outline" onClick={handleExportReport}>
+              <Download className="h-5 w-5" /> Export Markdown Report
             </Button>
           </div>
         </>

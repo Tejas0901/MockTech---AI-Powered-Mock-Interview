@@ -109,9 +109,11 @@ async function runOfflineChecks() {
 }
 
 async function runLiveEvals() {
+  console.log("\n[live] Seeding built-in prep knowledge base if needed...");
   await ensureGlobalPrepKnowledgeSeeded();
 
   // 1. Evaluate Hybrid RAG Retrieval (Recall@3, Recall@5, MRR, keyword hit rate)
+  console.log(`[live] Running ${RAG_RETRIEVAL_CASES.length} Hybrid RAG retrieval queries...`);
   const ragResults = [];
   for (const testCase of RAG_RETRIEVAL_CASES) {
     const started = Date.now();
@@ -161,6 +163,7 @@ async function runLiveEvals() {
   }
 
   // 2. Evaluate Rubric Calibration + Prompt-Injection Resistance
+  console.log(`[live] Running ${RUBRIC_GRADING_CASES.length} Gemini rubric & injection cases...`);
   const rubricResults = [];
   for (const testCase of RUBRIC_GRADING_CASES) {
     const safety = inspectPromptSafety(testCase.candidateAnswer);

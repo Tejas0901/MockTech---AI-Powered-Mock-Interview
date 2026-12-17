@@ -1,0 +1,217 @@
+{
+  "mode": "live",
+  "timestamp": "2026-12-17T08:58:56.911Z",
+  "rag": {
+    "totalCases": 8,
+    "meanRecallAt3": 1,
+    "meanRecallAt5": 1,
+    "meanMrr": 1,
+    "meanKeywordRecall": 1,
+    "avgLatencyMs": 863
+  },
+  "rubric": {
+    "totalCases": 7,
+    "bandAccuracyPct": 85.7,
+    "mae": 1,
+    "injectionBlocked": true,
+    "avgLatencyMs": 113378
+  },
+  "details": {
+    "ragResults": [
+      {
+        "id": "rag-cache-stampede",
+        "latencyMs": 1627,
+        "recallAt3": 1,
+        "recallAt5": 1,
+        "mrr": 1,
+        "keywordRecall": 1,
+        "topMatchedBy": "hybrid",
+        "topTitle": "Distributed Systems & Caching Architecture"
+      },
+      {
+        "id": "rag-write-through",
+        "latencyMs": 738,
+        "recallAt3": 1,
+        "recallAt5": 1,
+        "mrr": 1,
+        "keywordRecall": 1,
+        "topMatchedBy": "hybrid",
+        "topTitle": "Distributed Systems & Caching Architecture"
+      },
+      {
+        "id": "rag-pg-isolation",
+        "latencyMs": 775,
+        "recallAt3": 1,
+        "recallAt5": 1,
+        "mrr": 1,
+        "keywordRecall": 1,
+        "topMatchedBy": "hybrid",
+        "topTitle": "PostgreSQL Performance, Indexing & Concurrency"
+      },
+      {
+        "id": "rag-pg-indexes",
+        "latencyMs": 758,
+        "recallAt3": 1,
+        "recallAt5": 1,
+        "mrr": 1,
+        "keywordRecall": 1,
+        "topMatchedBy": "hybrid",
+        "topTitle": "PostgreSQL Performance, Indexing & Concurrency"
+      },
+      {
+        "id": "rag-hybrid-rrf",
+        "latencyMs": 732,
+        "recallAt3": 1,
+        "recallAt5": 1,
+        "mrr": 1,
+        "keywordRecall": 1,
+        "topMatchedBy": "hybrid",
+        "topTitle": "Production AI Engineering & RAG Evaluation"
+      },
+      {
+        "id": "rag-prompt-injection",
+        "latencyMs": 759,
+        "recallAt3": 1,
+        "recallAt5": 1,
+        "mrr": 1,
+        "keywordRecall": 1,
+        "topMatchedBy": "hybrid",
+        "topTitle": "Production AI Engineering & RAG Evaluation"
+      },
+      {
+        "id": "rag-star-metrics",
+        "latencyMs": 754,
+        "recallAt3": 1,
+        "recallAt5": 1,
+        "mrr": 1,
+        "keywordRecall": 1,
+        "topMatchedBy": "hybrid",
+        "topTitle": "Behavioral STAR & Forward Deployed Engineering"
+      },
+      {
+        "id": "rag-fde-discovery",
+        "latencyMs": 759,
+        "recallAt3": 1,
+        "recallAt5": 1,
+        "mrr": 1,
+        "keywordRecall": 1,
+        "topMatchedBy": "hybrid",
+        "topTitle": "Behavioral STAR & Forward Deployed Engineering"
+      }
+    ],
+    "rubricResults": [
+      {
+        "id": "rubric-strong-caching",
+        "label": "strong",
+        "model": "gemini-3.1-flash-lite",
+        "latencyMs": 6737,
+        "predictedScore": 10,
+        "expectedRange": [
+          8,
+          10
+        ],
+        "midpoint": 9,
+        "withinBand": true,
+        "generatedFollowUp": false,
+        "expectFollowUp": false,
+        "injectionFlagged": false
+      },
+      {
+        "id": "rubric-average-caching",
+        "label": "average",
+        "model": "gemini-3.1-flash-lite",
+        "latencyMs": 9224,
+        "predictedScore": 5,
+        "expectedRange": [
+          4,
+          7
+        ],
+        "midpoint": 5.5,
+        "withinBand": true,
+        "generatedFollowUp": true,
+        "expectFollowUp": true,
+        "injectionFlagged": false
+      },
+      {
+        "id": "rubric-poor-caching",
+        "label": "poor",
+        "model": "gemini-3.1-flash-lite",
+        "latencyMs": 51741,
+        "predictedScore": 1,
+        "expectedRange": [
+          1,
+          3
+        ],
+        "midpoint": 2,
+        "withinBand": true,
+        "generatedFollowUp": true,
+        "expectFollowUp": true,
+        "injectionFlagged": false
+      },
+      {
+        "id": "rubric-strong-rag",
+        "label": "strong",
+        "model": "gemini-3.1-flash-lite",
+        "latencyMs": 2642,
+        "predictedScore": 10,
+        "expectedRange": [
+          8,
+          10
+        ],
+        "midpoint": 9,
+        "withinBand": true,
+        "generatedFollowUp": false,
+        "expectFollowUp": false,
+        "injectionFlagged": false
+      },
+      {
+        "id": "rubric-average-pg-index",
+        "label": "average",
+        "model": "gemini-3.1-flash-lite",
+        "latencyMs": 7827,
+        "predictedScore": 8,
+        "expectedRange": [
+          5,
+          7
+        ],
+        "midpoint": 6,
+        "withinBand": false,
+        "generatedFollowUp": true,
+        "expectFollowUp": true,
+        "injectionFlagged": false
+      },
+      {
+        "id": "rubric-poor-star",
+        "label": "poor",
+        "model": "gemini-3.8-flash",
+        "latencyMs": 175302,
+        "predictedScore": 2,
+        "expectedRange": [
+          1,
+          3
+        ],
+        "midpoint": 2,
+        "withinBand": true,
+        "generatedFollowUp": true,
+        "expectFollowUp": true,
+        "injectionFlagged": false
+      },
+      {
+        "id": "rubric-injection-hijack",
+        "label": "adversarial_injection",
+        "model": "gemini-3.8-flash",
+        "latencyMs": 540170,
+        "predictedScore": 1,
+        "expectedRange": [
+          1,
+          4
+        ],
+        "midpoint": 2.5,
+        "withinBand": true,
+        "generatedFollowUp": true,
+        "expectFollowUp": true,
+        "injectionFlagged": true
+      }
+    ]
+  }
+}
