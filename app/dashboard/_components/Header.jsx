@@ -1,9 +1,9 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import MockTechLogo from "@/components/MockTechLogo";
 import {
   Activity,
   BookOpen,
@@ -95,14 +95,12 @@ function Header() {
   return (
     <header className="sticky top-0 z-50 border-b border-slate-200/70 bg-white/80 backdrop-blur-xl">
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-3 md:px-8">
-        <Link href="/dashboard" className="shrink-0 transition-opacity hover:opacity-90">
-          <Image
-            src="/logo.svg"
-            width={156}
-            height={36}
-            alt="MockTech logo"
-            priority
-          />
+        <Link
+          href="/dashboard"
+          aria-label="MockTech Dashboard"
+          className="shrink-0 transition-opacity hover:opacity-90"
+        >
+          <MockTechLogo size="md" />
         </Link>
 
         <nav aria-label="Main navigation" className="hidden items-center gap-1 md:flex">

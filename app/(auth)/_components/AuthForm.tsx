@@ -1,9 +1,9 @@
 "use client";
 
 import React, { useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import MockTechLogo from "@/components/MockTechLogo";
 import {
   AlertCircle,
   ArrowRight,
@@ -115,15 +115,10 @@ export default function AuthForm({
         <div className="relative z-10 space-y-6">
           <Link
             href="/"
-            className="inline-flex items-center gap-2 rounded-xl bg-white/10 px-3.5 py-2 ring-1 ring-white/15 backdrop-blur transition hover:bg-white/15"
+            aria-label="MockTech Home"
+            className="inline-flex items-center rounded-2xl border border-white/10 bg-white/5 px-4 py-2.5 backdrop-blur transition hover:bg-white/10"
           >
-            <Image
-              src="/logo.svg"
-              width={136}
-              height={32}
-              alt="MockTech logo"
-              className="brightness-0 invert"
-            />
+            <MockTechLogo variant="dark" size="md" />
           </Link>
 
           <div className="pt-4">
@@ -162,14 +157,8 @@ export default function AuthForm({
       <main className="relative flex min-h-screen items-center justify-center px-5 py-12 sm:px-8 lg:col-span-7 xl:col-span-6">
         <div className="w-full max-w-md">
           <div className="mb-8 text-center lg:hidden">
-            <Link href="/" className="inline-block">
-              <Image
-                src="/logo.svg"
-                width={150}
-                height={36}
-                alt="MockTech logo"
-                className="mx-auto"
-              />
+            <Link href="/" aria-label="MockTech Home" className="inline-block">
+              <MockTechLogo size="md" />
             </Link>
           </div>
 

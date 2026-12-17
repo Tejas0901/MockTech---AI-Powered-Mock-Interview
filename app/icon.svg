@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40" fill="none">
+  <defs>
+    <linearGradient id="mocktech-icon-grad" x1="1" y1="1" x2="39" y2="39" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#4845d2" />
+      <stop offset="55%" stop-color="#6b63f1" />
+      <stop offset="100%" stop-color="#9333ea" />
+    </linearGradient>
+  </defs>
+  <rect x="1" y="1" width="38" height="38" rx="11" fill="url(#mocktech-icon-grad)" />
+  <path d="M9.5 28.5V14L18.5 23L27.5 14V28.5" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M30.5 6C30.9 8.7 32.3 10.1 35 10.5C32.3 10.9 30.9 12.3 30.5 15C30.1 12.3 28.7 10.9 26 10.5C28.7 10.1 30.1 8.7 30.5 6Z" fill="#5EEAD4" />
+</svg>

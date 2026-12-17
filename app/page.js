@@ -1,5 +1,5 @@
-import Image from "next/image";
 import Link from "next/link";
+import MockTechLogo from "@/components/MockTechLogo";
 import {
   Activity,
   ArrowRight,
@@ -85,8 +85,8 @@ export default function Home() {
       {/* Navbar */}
       <header className="sticky top-0 z-50 border-b border-slate-200/70 bg-white/80 backdrop-blur-xl">
         <nav className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-6 py-3.5">
-          <Link href="/" className="shrink-0">
-            <Image src="/logo.svg" width={158} height={36} alt="MockTech" priority />
+          <Link href="/" aria-label="MockTech Home" className="shrink-0 transition-opacity hover:opacity-90">
+            <MockTechLogo size="md" />
           </Link>
 
           <div className="hidden items-center gap-6 text-sm font-medium text-slate-600 md:flex">
@@ -349,7 +349,7 @@ export default function Home() {
       {/* Footer */}
       <footer className="border-t border-slate-200/80 bg-white py-8">
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-6 sm:flex-row">
-          <Image src="/logo.svg" width={132} height={30} alt="MockTech" />
+          <MockTechLogo size="sm" />
           <p className="text-xs text-slate-500">
             © {new Date().getFullYear()} MockTech · Grounded Hybrid-RAG AI
             Interview Coach
