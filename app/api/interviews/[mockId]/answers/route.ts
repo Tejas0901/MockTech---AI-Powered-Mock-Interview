@@ -9,6 +9,8 @@ import { enforceUserRateLimit } from "@/lib/security/http-rate-limit";
 import { RATE_LIMITS } from "@/lib/security/rate-limit";
 import { submitAnswerInputSchema } from "@/lib/validations/interview";
 
+export const maxDuration = 60;
+
 export async function GET(
   _request: Request,
   context: { params: { mockId: string } }
@@ -64,7 +66,7 @@ export async function POST(
       );
     }
 
-    const limited = enforceUserRateLimit(
+    const limited = await enforceUserRateLimit(
       access.userId,
       RATE_LIMITS.evaluateAnswer
     );

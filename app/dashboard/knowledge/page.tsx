@@ -19,12 +19,14 @@ import { Textarea } from "@/components/ui/textarea";
 import {
   createTextDocument,
   deleteDocument,
+  fetchCurrentUser,
   fetchDocuments,
   searchKnowledgeBase,
   uploadDocumentFile,
   type HybridSearchResultItem,
   type KnowledgeDocType,
   type KnowledgeDocumentItem,
+  type UserRole,
 } from "@/lib/api/interviews";
 
 const DOC_TYPE_LABELS: Record<KnowledgeDocType, string> = {
@@ -51,11 +53,13 @@ const MATCH_BADGE_STYLES: Record<
 function KnowledgeBasePage() {
   const [documents, setDocuments] = useState<KnowledgeDocumentItem[]>([]);
   const [loadingDocs, setLoadingDocs] = useState(true);
+  const [userRole, setUserRole] = useState<UserRole>("user");
 
   const [mode, setMode] = useState<"file" | "text">("file");
   const [docType, setDocType] = useState<KnowledgeDocType>("resume");
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
+  const [publishGlobal, setPublishGlobal] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
 
@@ -87,7 +91,12 @@ function KnowledgeBasePage() {
 
   useEffect(() => {
     loadDocuments();
+    fetchCurrentUser()
+      .then((res) => setUserRole(res.user.role))
+      .catch(() => {});
   }, [loadDocuments]);
+
+  const isAdmin = userRole === "admin";
 
   const handleIngest = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -103,6 +112,7 @@ function KnowledgeBasePage() {
         const formData = new FormData();
         formData.append("docType", docType);
         if (title.trim()) formData.append("title", title.trim());
+        if (isAdmin && publishGlobal) formData.append("isGlobal", "true");
         formData.append("file", selectedFile);
         response = await uploadDocumentFile(formData);
       } else {
@@ -120,6 +130,7 @@ function KnowledgeBasePage() {
           docType,
           title: title.trim(),
           content: content.trim(),
+          isGlobal: isAdmin && publishGlobal,
         });
       }
 
@@ -133,6 +144,7 @@ function KnowledgeBasePage() {
 
       setTitle("");
       setContent("");
+      setPublishGlobal(false);
       setSelectedFile(null);
       await loadDocuments();
     } catch (error) {
@@ -156,9 +168,8 @@ function KnowledgeBasePage() {
     }
   };
 
-  const handleSearch = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const trimmed = searchQuery.trim();
+  const runSearchQuery = async (rawQuery: string) => {
+    const trimmed = rawQuery.trim();
     if (trimmed.length < 2) {
       toast.error("Enter at least 2 characters to search.");
       return;
@@ -177,6 +188,11 @@ function KnowledgeBasePage() {
     } finally {
       setSearching(false);
     }
+  };
+
+  const handleSearch = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    await runSearchQuery(searchQuery);
   };
 
   const userDocs = documents.filter((d) => !d.isGlobal);
@@ -298,6 +314,24 @@ function KnowledgeBasePage() {
                 </div>
               )}
 
+              {isAdmin && (
+                <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-brand-200/80 bg-brand-50/60 p-3 text-xs text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={publishGlobal}
+                    disabled={uploading}
+                    onChange={(e) => setPublishGlobal(e.target.checked)}
+                    className="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
+                  />
+                  <span>
+                    <strong className="block font-semibold text-brand-800">
+                      Publish to Global Knowledge Base (Admin)
+                    </strong>
+                    Make this reference guide available to all MockTech users.
+                  </span>
+                </label>
+              )}
+
               <Button type="submit" disabled={uploading} className="w-full">
                 {uploading ? (
                   <>
@@ -350,6 +384,31 @@ function KnowledgeBasePage() {
                 )}
               </Button>
             </form>
+
+            <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] font-medium text-slate-400">
+                Try:
+              </span>
+              {[
+                "cache stampede",
+                "pgvector HNSW",
+                "STAR metrics",
+                "prompt injection",
+              ].map((example) => (
+                <button
+                  key={example}
+                  type="button"
+                  disabled={searching}
+                  onClick={() => {
+                    setSearchQuery(example);
+                    runSearchQuery(example);
+                  }}
+                  className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-medium text-slate-600 transition hover:border-brand-300 hover:bg-brand-50 hover:text-brand-700"
+                >
+                  {example}
+                </button>
+              ))}
+            </div>
 
             {hasSearched && !searching && (
               <div className="mt-4 space-y-3">
@@ -480,6 +539,16 @@ function KnowledgeBasePage() {
                             </p>
                           </div>
                         </div>
+                        {isAdmin && (
+                          <button
+                            type="button"
+                            onClick={() => handleDelete(doc.docId, doc.title)}
+                            className="rounded-lg p-1.5 text-gray-400 hover:bg-red-50 hover:text-red-600"
+                            title="Delete global document (Admin)"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        )}
                       </div>
                     ))}
                   </div>

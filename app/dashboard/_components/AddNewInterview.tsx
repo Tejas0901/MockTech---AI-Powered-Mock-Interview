@@ -147,15 +147,20 @@ function AddNewInterview() {
     <div className="h-full">
       <button
         type="button"
-        className="card-hover glow-ring group flex h-full min-h-[150px] w-full cursor-pointer flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-brand-200 bg-white/70 p-10 backdrop-blur transition-all hover:border-brand-400 hover:bg-brand-50/50"
+        className="card-hover glow-ring group flex h-full min-h-[180px] w-full cursor-pointer flex-col items-center justify-center gap-2.5 rounded-2xl border-2 border-dashed border-brand-300/80 bg-white p-8 text-center shadow-sm transition-all hover:border-brand-500 hover:bg-brand-50/40"
         onClick={() => setOpenDialog(true)}
       >
         <div className="gradient-brand flex h-12 w-12 items-center justify-center rounded-xl text-white shadow-brand transition-transform duration-300 group-hover:scale-110 group-hover:rotate-90">
           <Plus className="h-6 w-6" />
         </div>
-        <h2 className="text-base font-semibold text-gray-700 group-hover:text-brand-600">
-          Add New Interview
-        </h2>
+        <div>
+          <h2 className="text-base font-bold text-slate-900 group-hover:text-brand-700">
+            Add New Interview
+          </h2>
+          <p className="mt-1 text-xs text-slate-500">
+            Role-specific + optional Resume RAG
+          </p>
+        </div>
       </button>
 
       <Dialog open={openDialog} onOpenChange={handleOpenChange}>

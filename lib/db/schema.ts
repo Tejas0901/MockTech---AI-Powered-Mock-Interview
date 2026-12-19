@@ -196,6 +196,8 @@ export const InterviewDocument = pgTable(
   })
 );
 
+export type UserRole = "user" | "admin";
+
 export type AiOperationType =
   | "generate_questions"
   | "evaluate_answer"
@@ -203,6 +205,49 @@ export type AiOperationType =
   | "transcribe_audio"
   | "ingest_document"
   | "hybrid_search";
+
+export const AppUser = pgTable(
+  "users",
+  {
+    id: varchar("id", { length: 120 }).primaryKey(),
+    name: varchar("name", { length: 120 }).notNull(),
+    email: varchar("email", { length: 255 }).notNull().unique(),
+    passwordHash: text("passwordHash").notNull(),
+    role: varchar("role", { length: 20 })
+      .$type<UserRole>()
+      .notNull()
+      .default("user"),
+    isActive: boolean("isActive").notNull().default(true),
+    createdAt: timestamp("createdAt", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updatedAt", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => ({
+    emailIdx: index("users_email_idx").on(table.email),
+    roleIdx: index("users_role_idx").on(table.role),
+  })
+);
+
+export const UserSession = pgTable(
+  "user_sessions",
+  {
+    id: varchar("id", { length: 120 }).primaryKey(),
+    userId: varchar("userId", { length: 120 })
+      .notNull()
+      .references(() => AppUser.id, { onDelete: "cascade" }),
+    expiresAt: timestamp("expiresAt", { withTimezone: true }).notNull(),
+    createdAt: timestamp("createdAt", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => ({
+    userIdIdx: index("user_sessions_user_id_idx").on(table.userId),
+    expiresAtIdx: index("user_sessions_expires_at_idx").on(table.expiresAt),
+  })
+);
 
 export const AiTelemetryLog = pgTable(
   "ai_telemetry_logs",
@@ -241,6 +286,23 @@ export const AiTelemetryLog = pgTable(
   })
 );
 
+export const RateLimitHit = pgTable(
+  "rate_limit_hits",
+  {
+    id: serial("id").primaryKey(),
+    bucketKey: varchar("bucketKey", { length: 255 }).notNull(),
+    createdAt: timestamp("createdAt", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => ({
+    bucketCreatedIdx: index("rate_limit_bucket_created_idx").on(
+      table.bucketKey,
+      table.createdAt
+    ),
+  })
+);
+
 export type MockInterviewRow = typeof MockInterview.$inferSelect;
 export type NewMockInterviewRow = typeof MockInterview.$inferInsert;
 export type UserAnswerRow = typeof UserAnswer.$inferSelect;
@@ -248,3 +310,8 @@ export type NewUserAnswerRow = typeof UserAnswer.$inferInsert;
 export type KnowledgeDocumentRow = typeof KnowledgeDocument.$inferSelect;
 export type DocumentChunkRow = typeof DocumentChunk.$inferSelect;
 export type AiTelemetryLogRow = typeof AiTelemetryLog.$inferSelect;
+export type AppUserRow = typeof AppUser.$inferSelect;
+export type NewAppUserRow = typeof AppUser.$inferInsert;
+export type UserSessionRow = typeof UserSession.$inferSelect;
+export type NewUserSessionRow = typeof UserSession.$inferInsert;
+export type RateLimitHitRow = typeof RateLimitHit.$inferSelect;

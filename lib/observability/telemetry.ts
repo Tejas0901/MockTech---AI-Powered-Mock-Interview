@@ -1,8 +1,16 @@
 import "server-only";
 import type { UsageMetadata } from "@google/generative-ai";
-import { desc, eq } from "drizzle-orm";
+import { count, desc, eq } from "drizzle-orm";
 import { getDb } from "@/lib/db";
-import { AiTelemetryLog, type AiOperationType } from "@/lib/db/schema";
+import {
+  AiTelemetryLog,
+  AppUser,
+  KnowledgeDocument,
+  MockInterview,
+  UserAnswer,
+  type AiOperationType,
+  type AiTelemetryLogRow,
+} from "@/lib/db/schema";
 
 interface ModelPricingPerMillion {
   inputUsd: number;
@@ -80,15 +88,7 @@ function percentile(sortedNumbers: number[], p: number): number {
   return sortedNumbers[Math.max(0, Math.min(sortedNumbers.length - 1, idx))];
 }
 
-export async function getUserTelemetrySummary(userId: string) {
-  const db = getDb();
-  const logs = await db
-    .select()
-    .from(AiTelemetryLog)
-    .where(eq(AiTelemetryLog.userId, userId))
-    .orderBy(desc(AiTelemetryLog.createdAt))
-    .limit(200);
-
+function buildTelemetrySummary(logs: AiTelemetryLogRow[]) {
   const totalCalls = logs.length;
   const successCalls = logs.filter((l) => l.status === "success").length;
   const latencies = logs.map((l) => l.latencyMs).sort((a, b) => a - b);
@@ -122,7 +122,9 @@ export async function getUserTelemetrySummary(userId: string) {
   return {
     totalCalls,
     successRate:
-      totalCalls > 0 ? Number(((successCalls / totalCalls) * 100).toFixed(1)) : 100,
+      totalCalls > 0
+        ? Number(((successCalls / totalCalls) * 100).toFixed(1))
+        : 100,
     p50LatencyMs: percentile(latencies, 50),
     p95LatencyMs: percentile(latencies, 95),
     totalTokens,
@@ -139,5 +141,60 @@ export async function getUserTelemetrySummary(userId: string) {
       ragChunksUsed: l.ragChunksUsed,
       createdAt: l.createdAt,
     })),
+  };
+}
+
+export async function getUserTelemetrySummary(userId: string) {
+  const db = getDb();
+  const logs = await db
+    .select()
+    .from(AiTelemetryLog)
+    .where(eq(AiTelemetryLog.userId, userId))
+    .orderBy(desc(AiTelemetryLog.createdAt))
+    .limit(200);
+
+  return buildTelemetrySummary(logs);
+}
+
+export async function getPlatformTelemetrySummary() {
+  const db = getDb();
+  const [
+    logs,
+    [userTotals],
+    [activeTotals],
+    [adminTotals],
+    [interviewTotals],
+    [answerTotals],
+    [docTotals],
+  ] = await Promise.all([
+    db
+      .select()
+      .from(AiTelemetryLog)
+      .orderBy(desc(AiTelemetryLog.createdAt))
+      .limit(300),
+    db.select({ value: count() }).from(AppUser),
+    db
+      .select({ value: count() })
+      .from(AppUser)
+      .where(eq(AppUser.isActive, true)),
+    db
+      .select({ value: count() })
+      .from(AppUser)
+      .where(eq(AppUser.role, "admin")),
+    db.select({ value: count() }).from(MockInterview),
+    db.select({ value: count() }).from(UserAnswer),
+    db.select({ value: count() }).from(KnowledgeDocument),
+  ]);
+
+  return {
+    telemetry: buildTelemetrySummary(logs),
+    platformStats: {
+      totalUsers: Number(userTotals?.value ?? 0),
+      activeUsers: Number(activeTotals?.value ?? 0),
+      adminUsers: Number(adminTotals?.value ?? 0),
+      totalInterviews: Number(interviewTotals?.value ?? 0),
+      totalAnswers: Number(answerTotals?.value ?? 0),
+      totalDocuments: Number(docTotals?.value ?? 0),
+    },
   };
 }

@@ -1,6 +1,5 @@
 import { Outfit } from "next/font/google";
 import "./globals.css";
-import { ClerkProvider } from "@clerk/nextjs";
 import { Toaster } from "@/components/ui/sonner";
 
 const outfit = Outfit({ subsets: ["latin"] });
@@ -13,13 +12,11 @@ export const metadata = {
 
 export default function RootLayout({ children }) {
   return (
-    <ClerkProvider>
     <html lang="en" className="scroll-smooth">
       <body className={outfit.className}>
         <Toaster richColors position="top-center" />
         {children}
       </body>
     </html>
-    </ClerkProvider>
   );
 }

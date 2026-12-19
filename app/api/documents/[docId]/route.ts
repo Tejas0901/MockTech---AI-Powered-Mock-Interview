@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
-import { auth } from "@clerk/nextjs/server";
 import { eq } from "drizzle-orm";
+import { hasPermission } from "@/lib/auth/rbac";
+import { getSessionUser } from "@/lib/auth/session";
 import { getDb } from "@/lib/db";
 import { KnowledgeDocument } from "@/lib/db/schema";
 
@@ -9,10 +10,11 @@ export async function DELETE(
   context: { params: { docId: string } }
 ) {
   try {
-    const { userId } = auth();
-    if (!userId) {
+    const user = await getSessionUser();
+    if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+    const userId = user.id;
 
     const db = getDb();
     const rows = await db
@@ -33,7 +35,12 @@ export async function DELETE(
       );
     }
 
-    if (doc.isGlobal || doc.userId !== userId) {
+    const canManageGlobal = hasPermission(user.role, "documents:manage_global");
+    const allowed = doc.isGlobal
+      ? canManageGlobal
+      : doc.userId === userId || canManageGlobal;
+
+    if (!allowed) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
