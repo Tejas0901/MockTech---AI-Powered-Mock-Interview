@@ -359,6 +359,22 @@ export function fetchDocuments() {
   });
 }
 
+export type UserRole = "user" | "admin";
+
+export interface CurrentAuthUser {
+  id: string;
+  name: string;
+  email: string;
+  role: UserRole;
+}
+
+export function fetchCurrentUser() {
+  return apiFetchJson<{ user: CurrentAuthUser }>("/api/auth/me", {
+    method: "GET",
+    cache: "no-store",
+  });
+}
+
 export function uploadDocumentFile(formData: FormData) {
   return apiFetchJson<{
     document: KnowledgeDocumentItem;
@@ -373,6 +389,7 @@ export function createTextDocument(payload: {
   docType: KnowledgeDocType;
   title: string;
   content: string;
+  isGlobal?: boolean;
 }) {
   return apiFetchJson<{
     document: KnowledgeDocumentItem;
@@ -434,6 +451,15 @@ export interface ObservabilityTelemetrySummary {
   }>;
 }
 
+export interface PlatformStatsSummary {
+  totalUsers: number;
+  activeUsers: number;
+  adminUsers: number;
+  totalInterviews: number;
+  totalAnswers: number;
+  totalDocuments: number;
+}
+
 export interface LatestEvalReport {
   mode: string;
   timestamp: string;
@@ -454,12 +480,48 @@ export interface LatestEvalReport {
   };
 }
 
-export function fetchObservability() {
+export function fetchObservability(
+  scope: "personal" | "platform" = "personal"
+) {
+  const qs = scope === "platform" ? "?scope=platform" : "";
   return apiFetchJson<{
+    scope: "personal" | "platform";
+    userRole: UserRole;
     telemetry: ObservabilityTelemetrySummary;
+    platformStats: PlatformStatsSummary | null;
     latestEval: LatestEvalReport | null;
-  }>("/api/observability", {
+  }>(`/api/observability${qs}`, {
     method: "GET",
     cache: "no-store",
   });
+}
+
+export interface AdminUserItem {
+  id: string;
+  name: string;
+  email: string;
+  role: UserRole;
+  isActive: boolean;
+  createdAt: string;
+  interviewCount: number;
+}
+
+export function fetchAdminUsers() {
+  return apiFetchJson<{ users: AdminUserItem[] }>("/api/admin/users", {
+    method: "GET",
+    cache: "no-store",
+  });
+}
+
+export function updateAdminUser(
+  userId: string,
+  payload: { role?: UserRole; isActive?: boolean }
+) {
+  return apiFetchJson<{ user: Omit<AdminUserItem, "interviewCount"> }>(
+    `/api/admin/users/${encodeURIComponent(userId)}`,
+    {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }
+  );
 }

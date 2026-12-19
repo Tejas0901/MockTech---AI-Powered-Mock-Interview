@@ -137,6 +137,11 @@ function Header() {
             <span className="hidden max-w-[130px] truncate text-xs font-semibold text-slate-700 sm:block">
               {user?.name || "Account"}
             </span>
+            {user?.role === "admin" && (
+              <span className="hidden rounded-full bg-brand-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-brand-700 sm:inline-block">
+                Admin
+              </span>
+            )}
             <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
           </button>
 
@@ -146,9 +151,22 @@ function Header() {
               className="absolute right-0 top-12 z-50 w-64 rounded-2xl border border-slate-200/90 bg-white p-2 shadow-xl"
             >
               <div className="border-b border-slate-100 px-3 py-2.5">
-                <p className="truncate text-sm font-semibold text-slate-900">
-                  {user?.name || "Authenticated User"}
-                </p>
+                <div className="flex items-center justify-between gap-2">
+                  <p className="truncate text-sm font-semibold text-slate-900">
+                    {user?.name || "Authenticated User"}
+                  </p>
+                  {user?.role && (
+                    <span
+                      className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
+                        user.role === "admin"
+                          ? "bg-brand-100 text-brand-700"
+                          : "bg-slate-100 text-slate-600"
+                      }`}
+                    >
+                      {user.role}
+                    </span>
+                  )}
+                </div>
                 {user?.email && (
                   <p className="truncate text-xs text-slate-500">
                     {user.email}

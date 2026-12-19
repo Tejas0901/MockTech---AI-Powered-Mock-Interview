@@ -42,7 +42,7 @@ export async function POST(request: Request) {
     }
 
     const { email, password } = parsed.data;
-    const limited = enforceUserRateLimit(
+    const limited = await enforceUserRateLimit(
       `${getClientIp(request)}:${email}`,
       RATE_LIMITS.authLogin
     );
@@ -54,6 +54,8 @@ export async function POST(request: Request) {
         id: AppUser.id,
         name: AppUser.name,
         email: AppUser.email,
+        role: AppUser.role,
+        isActive: AppUser.isActive,
         passwordHash: AppUser.passwordHash,
       })
       .from(AppUser)
@@ -65,6 +67,13 @@ export async function POST(request: Request) {
       return NextResponse.json(
         { error: "Invalid email or password." },
         { status: 401 }
+      );
+    }
+
+    if (!user.isActive) {
+      return NextResponse.json(
+        { error: "This account is suspended. Contact an administrator." },
+        { status: 403 }
       );
     }
 
@@ -82,6 +91,7 @@ export async function POST(request: Request) {
         id: user.id,
         name: user.name,
         email: user.email,
+        role: user.role,
       },
     });
     attachSessionCookie(response, session.token, session.expiresAt);

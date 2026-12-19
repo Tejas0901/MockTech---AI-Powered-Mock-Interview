@@ -21,7 +21,7 @@ function getClientIp(request: Request): string {
 
 export async function POST(request: Request) {
   try {
-    const limited = enforceUserRateLimit(
+    const limited = await enforceUserRateLimit(
       getClientIp(request),
       RATE_LIMITS.authRegister
     );
@@ -67,11 +67,15 @@ export async function POST(request: Request) {
     const userId = randomUUID();
     const passwordHash = await hashPassword(password);
 
+    const role = "user" as const;
+
     await db.insert(AppUser).values({
       id: userId,
       name,
       email,
       passwordHash,
+      role,
+      isActive: true,
     });
 
     const session = await createUserSession(userId);
@@ -81,6 +85,7 @@ export async function POST(request: Request) {
           id: userId,
           name,
           email,
+          role,
         },
       },
       { status: 201 }

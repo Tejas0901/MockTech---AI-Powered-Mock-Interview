@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
+import { hasPermission } from "@/lib/auth/rbac";
 import { getSessionUser } from "@/lib/auth/session";
 import { getDb } from "@/lib/db";
 import { KnowledgeDocument } from "@/lib/db/schema";
@@ -34,7 +35,12 @@ export async function DELETE(
       );
     }
 
-    if (doc.isGlobal || doc.userId !== userId) {
+    const canManageGlobal = hasPermission(user.role, "documents:manage_global");
+    const allowed = doc.isGlobal
+      ? canManageGlobal
+      : doc.userId === userId || canManageGlobal;
+
+    if (!allowed) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 

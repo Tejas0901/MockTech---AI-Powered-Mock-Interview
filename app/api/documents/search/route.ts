@@ -14,7 +14,10 @@ export async function POST(request: Request) {
     }
     const userId = user.id;
 
-    const limited = enforceUserRateLimit(userId, RATE_LIMITS.searchKnowledge);
+    const limited = await enforceUserRateLimit(
+      userId,
+      RATE_LIMITS.searchKnowledge
+    );
     if (limited) return limited;
 
     let body: unknown;

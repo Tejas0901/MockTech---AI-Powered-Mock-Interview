@@ -2,9 +2,9 @@ import "server-only";
 import { randomUUID } from "crypto";
 import { cookies } from "next/headers";
 import type { NextResponse } from "next/server";
-import { and, eq, gt } from "drizzle-orm";
+import { and, eq, gt, lt } from "drizzle-orm";
 import { getDb } from "@/lib/db";
-import { AppUser, UserSession } from "@/lib/db/schema";
+import { AppUser, UserSession, type UserRole } from "@/lib/db/schema";
 import {
   SESSION_COOKIE_NAME,
   SESSION_TTL_SECONDS,
@@ -16,6 +16,7 @@ export interface AuthUser {
   id: string;
   name: string;
   email: string;
+  role: UserRole;
   sessionId: string;
 }
 
@@ -26,7 +27,14 @@ export async function createUserSession(userId: string): Promise<{
 }> {
   const db = getDb();
   const sessionId = randomUUID();
-  const expiresAt = new Date(Date.now() + SESSION_TTL_SECONDS * 1000);
+  const now = new Date();
+  const expiresAt = new Date(now.getTime() + SESSION_TTL_SECONDS * 1000);
+
+  // Opportunistically prune expired sessions to keep the table compact.
+  await db
+    .delete(UserSession)
+    .where(lt(UserSession.expiresAt, now))
+    .catch(() => {});
 
   await db.insert(UserSession).values({
     id: sessionId,
@@ -68,8 +76,8 @@ export function clearSessionCookie(response: NextResponse): void {
 }
 
 /**
- * Validate the signed cookie and confirm the backing database session has not
- * expired or been revoked.
+ * Validate the signed cookie and confirm the backing database session and user
+ * account are active and unexpired.
  */
 export async function getSessionUser(): Promise<AuthUser | null> {
   const token = cookies().get(SESSION_COOKIE_NAME)?.value;
@@ -82,6 +90,7 @@ export async function getSessionUser(): Promise<AuthUser | null> {
       id: AppUser.id,
       name: AppUser.name,
       email: AppUser.email,
+      role: AppUser.role,
       sessionId: UserSession.id,
     })
     .from(UserSession)
@@ -90,6 +99,7 @@ export async function getSessionUser(): Promise<AuthUser | null> {
       and(
         eq(UserSession.id, payload.sid),
         eq(UserSession.userId, payload.uid),
+        eq(AppUser.isActive, true),
         gt(UserSession.expiresAt, new Date())
       )
     )

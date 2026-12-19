@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
+import { hasPermission } from "@/lib/auth/rbac";
 import { getSessionUser } from "@/lib/auth/session";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 import { desc, eq, or } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { KnowledgeDocument, type KnowledgeDocType } from "@/lib/db/schema";
@@ -73,7 +75,7 @@ export async function POST(request: Request) {
     }
     const userId = user.id;
 
-    const limited = enforceUserRateLimit(userId, RATE_LIMITS.ingestDocument);
+    const limited = await enforceUserRateLimit(userId, RATE_LIMITS.ingestDocument);
     if (limited) return limited;
 
     const contentType = request.headers.get("content-type") || "";
@@ -82,12 +84,15 @@ export async function POST(request: Request) {
     let content: string;
     let sourceFilename: string | null = null;
     let pageCount: number | null = null;
+    let requestedGlobal = false;
 
     if (contentType.includes("multipart/form-data")) {
       const formData = await request.formData();
       const rawDocType = formData.get("docType");
       const rawTitle = formData.get("title");
+      const rawIsGlobal = formData.get("isGlobal");
       const file = formData.get("file");
+      requestedGlobal = rawIsGlobal === "true";
 
       const parsedType = knowledgeDocTypeSchema.safeParse(rawDocType);
       if (!parsedType.success) {
@@ -150,12 +155,23 @@ export async function POST(request: Request) {
       docType = parsed.data.docType;
       title = parsed.data.title;
       content = parsed.data.content;
+      requestedGlobal = Boolean(parsed.data.isGlobal);
+    }
+
+    if (
+      requestedGlobal &&
+      !hasPermission(user.role, "documents:manage_global")
+    ) {
+      return NextResponse.json(
+        { error: "Forbidden: only administrators can publish global documents" },
+        { status: 403 }
+      );
     }
 
     const startedAt = Date.now();
     const result = await ingestKnowledgeDocument({
-      userId,
-      isGlobal: false,
+      userId: requestedGlobal ? null : userId,
+      isGlobal: requestedGlobal,
       docType,
       title,
       content,

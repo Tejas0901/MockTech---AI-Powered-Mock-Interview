@@ -32,14 +32,22 @@ function hashPassword(password) {
 
 const DEMO_USERS = [
   {
+    name: "MockTech Admin",
+    email: "admin@mocktech.dev",
+    password: "Admin@MockTech2026",
+    role: "admin",
+  },
+  {
     name: "Demo Candidate",
     email: "demo@mocktech.dev",
     password: "MockTech@2026",
+    role: "user",
   },
   {
     name: "Alex Rivera",
     email: "alex@mocktech.dev",
     password: "AlexDev@2026",
+    role: "user",
   },
 ];
 
@@ -55,23 +63,23 @@ async function seedDemoUsers() {
 
     if (existing.length > 0) {
       await sql(
-        `UPDATE "users" SET name = $1, "passwordHash" = $2, "updatedAt" = NOW() WHERE email = $3`,
-        [account.name, passwordHash, email]
+        `UPDATE "users" SET name = $1, "passwordHash" = $2, role = $3, "isActive" = true, "updatedAt" = NOW() WHERE email = $4`,
+        [account.name, passwordHash, account.role, email]
       );
-      console.log(`Updated existing user: ${email}`);
+      console.log(`Updated existing ${account.role} user: ${email}`);
     } else {
       await sql(
-        `INSERT INTO "users" (id, name, email, "passwordHash") VALUES ($1, $2, $3, $4)`,
-        [randomUUID(), account.name, email, passwordHash]
+        `INSERT INTO "users" (id, name, email, "passwordHash", role, "isActive") VALUES ($1, $2, $3, $4, $5, true)`,
+        [randomUUID(), account.name, email, passwordHash, account.role]
       );
-      console.log(`Created demo user: ${email}`);
+      console.log(`Created ${account.role} user: ${email}`);
     }
   }
 }
 
 seedDemoUsers()
   .then(() => {
-    console.log("Demo users seeded successfully.");
+    console.log("Demo and admin users seeded successfully.");
     process.exit(0);
   })
   .catch((error) => {

@@ -2,6 +2,7 @@ import { randomUUID } from "crypto";
 import { NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 import {
   AiServiceUnavailableError,
   generateInterviewQuestions,
@@ -65,7 +66,10 @@ export async function POST(request: Request) {
     }
     const userId = user.id;
 
-    const limited = enforceUserRateLimit(userId, RATE_LIMITS.createInterview);
+    const limited = await enforceUserRateLimit(
+      userId,
+      RATE_LIMITS.createInterview
+    );
     if (limited) return limited;
 
     let body: unknown;

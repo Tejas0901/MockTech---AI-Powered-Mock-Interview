@@ -1,8 +1,12 @@
 import fs from "fs";
 import path from "path";
 import { NextResponse } from "next/server";
+import { hasPermission } from "@/lib/auth/rbac";
 import { getSessionUser } from "@/lib/auth/session";
-import { getUserTelemetrySummary } from "@/lib/observability/telemetry";
+import {
+  getPlatformTelemetrySummary,
+  getUserTelemetrySummary,
+} from "@/lib/observability/telemetry";
 
 export const dynamic = "force-dynamic";
 
@@ -22,17 +26,48 @@ function readLatestEvalReport(): Record<string, unknown> | null {
   }
 }
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
     const user = await getSessionUser();
     if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const telemetry = await getUserTelemetrySummary(user.id);
+    const { searchParams } = new URL(request.url);
+    const requestedScope = searchParams.get("scope");
+    const isPlatformScope = requestedScope === "platform";
+
+    if (
+      isPlatformScope &&
+      !hasPermission(user.role, "observability:read_platform")
+    ) {
+      return NextResponse.json(
+        { error: "Forbidden: admin role required for platform telemetry" },
+        { status: 403 }
+      );
+    }
+
     const latestEval = readLatestEvalReport();
 
-    return NextResponse.json({ telemetry, latestEval });
+    if (isPlatformScope) {
+      const platform = await getPlatformTelemetrySummary();
+      return NextResponse.json({
+        scope: "platform" as const,
+        userRole: user.role,
+        telemetry: platform.telemetry,
+        platformStats: platform.platformStats,
+        latestEval,
+      });
+    }
+
+    const telemetry = await getUserTelemetrySummary(user.id);
+    return NextResponse.json({
+      scope: "personal" as const,
+      userRole: user.role,
+      telemetry,
+      platformStats: null,
+      latestEval,
+    });
   } catch (error) {
     console.error("GET /api/observability failed:", error);
     return NextResponse.json(

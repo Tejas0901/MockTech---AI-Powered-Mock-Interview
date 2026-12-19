@@ -196,6 +196,8 @@ export const InterviewDocument = pgTable(
   })
 );
 
+export type UserRole = "user" | "admin";
+
 export type AiOperationType =
   | "generate_questions"
   | "evaluate_answer"
@@ -211,6 +213,11 @@ export const AppUser = pgTable(
     name: varchar("name", { length: 120 }).notNull(),
     email: varchar("email", { length: 255 }).notNull().unique(),
     passwordHash: text("passwordHash").notNull(),
+    role: varchar("role", { length: 20 })
+      .$type<UserRole>()
+      .notNull()
+      .default("user"),
+    isActive: boolean("isActive").notNull().default(true),
     createdAt: timestamp("createdAt", { withTimezone: true })
       .defaultNow()
       .notNull(),
@@ -220,6 +227,7 @@ export const AppUser = pgTable(
   },
   (table) => ({
     emailIdx: index("users_email_idx").on(table.email),
+    roleIdx: index("users_role_idx").on(table.role),
   })
 );
 
@@ -278,6 +286,23 @@ export const AiTelemetryLog = pgTable(
   })
 );
 
+export const RateLimitHit = pgTable(
+  "rate_limit_hits",
+  {
+    id: serial("id").primaryKey(),
+    bucketKey: varchar("bucketKey", { length: 255 }).notNull(),
+    createdAt: timestamp("createdAt", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => ({
+    bucketCreatedIdx: index("rate_limit_bucket_created_idx").on(
+      table.bucketKey,
+      table.createdAt
+    ),
+  })
+);
+
 export type MockInterviewRow = typeof MockInterview.$inferSelect;
 export type NewMockInterviewRow = typeof MockInterview.$inferInsert;
 export type UserAnswerRow = typeof UserAnswer.$inferSelect;
@@ -289,3 +314,4 @@ export type AppUserRow = typeof AppUser.$inferSelect;
 export type NewAppUserRow = typeof AppUser.$inferInsert;
 export type UserSessionRow = typeof UserSession.$inferSelect;
 export type NewUserSessionRow = typeof UserSession.$inferInsert;
+export type RateLimitHitRow = typeof RateLimitHit.$inferSelect;

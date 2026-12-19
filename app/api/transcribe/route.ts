@@ -6,6 +6,8 @@ import { recordAiTelemetry } from "@/lib/observability/telemetry";
 import { enforceUserRateLimit } from "@/lib/security/http-rate-limit";
 import { RATE_LIMITS } from "@/lib/security/rate-limit";
 
+export const maxDuration = 60;
+
 export async function POST(request: Request) {
   try {
     const user = await getSessionUser();
@@ -14,7 +16,10 @@ export async function POST(request: Request) {
     }
     const userId = user.id;
 
-    const limited = enforceUserRateLimit(userId, RATE_LIMITS.transcribeAudio);
+    const limited = await enforceUserRateLimit(
+      userId,
+      RATE_LIMITS.transcribeAudio
+    );
     if (limited) return limited;
 
     const contentType = request.headers.get("content-type") || "";

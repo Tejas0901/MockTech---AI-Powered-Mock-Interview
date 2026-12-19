@@ -18,6 +18,7 @@ export const createDocumentInputSchema = z.object({
     .trim()
     .min(20, "Document content must be at least 20 characters")
     .max(50000, "Document content must be 50000 characters or fewer"),
+  isGlobal: z.boolean().optional(),
 });
 
 export const searchKnowledgeInputSchema = z.object({
